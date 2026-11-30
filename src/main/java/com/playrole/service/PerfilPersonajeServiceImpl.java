@@ -33,6 +33,7 @@ import com.playrole.exception.InvalidImageTypeException;
 import com.playrole.model.PerfilPersonaje;
 import com.playrole.model.Usuario;
 import com.playrole.repository.AnuncioCategoriaRepository;
+import com.playrole.repository.AnuncioGuardadoRepository;
 import com.playrole.repository.AnuncioRepository;
 import com.playrole.repository.PerfilPersonajeRepositoryInterface;
 import com.playrole.repository.UsuarioRepositoryInterface;
@@ -55,6 +56,9 @@ public class PerfilPersonajeServiceImpl implements IPerfilPersonajeService {
 
     @Autowired
     private AnuncioCategoriaRepository anuncioCategoriaRepository;
+
+    @Autowired
+    private AnuncioGuardadoRepository anuncioGuardadoRepository;
 
     @Autowired
     private UsuarioRepositoryInterface usuarioRepository;
@@ -200,6 +204,11 @@ public class PerfilPersonajeServiceImpl implements IPerfilPersonajeService {
     @Override
     public void eliminarPersonaje(Integer idPersonaje) {
         // Los anuncios (y sus categorías) se borran antes que el personaje.
+        List<Integer> anuncioIds = anuncioRepository.findByPersonajeId(idPersonaje).stream()
+                .map(com.playrole.model.Anuncio::getIdAnuncio).toList();
+        if (!anuncioIds.isEmpty()) {
+            anuncioGuardadoRepository.deleteByAnuncioIds(anuncioIds);
+        }
         anuncioCategoriaRepository.deleteByPersonajeId(idPersonaje);
         anuncioRepository.deleteByPersonajeId(idPersonaje);
     	perfilPersonajeRepository.deleteByIdDirect(idPersonaje);

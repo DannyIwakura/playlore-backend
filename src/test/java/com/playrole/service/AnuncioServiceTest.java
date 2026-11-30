@@ -36,16 +36,22 @@ import com.playrole.dto.AnuncioDTO;
 import com.playrole.dto.AnunciosRespuestaDTO;
 import com.playrole.dto.CambiarActivoDTO;
 import com.playrole.dto.CrearAnuncioDTO;
+import com.playrole.dto.GuardadoRespuestaDTO;
 import com.playrole.enums.EstadoPersonaje;
+import com.playrole.enums.FormatoAnuncio;
+import com.playrole.enums.RitmoAnuncio;
 import com.playrole.enums.RolUsuario;
+import com.playrole.enums.TipoEscenaAnuncio;
 import com.playrole.exception.AccessDeniedException;
 import com.playrole.exception.BadRequestException;
 import com.playrole.model.Anuncio;
 import com.playrole.model.AnuncioCategoria;
+import com.playrole.model.AnuncioGuardado;
 import com.playrole.model.Categoria;
 import com.playrole.model.PerfilPersonaje;
 import com.playrole.model.Usuario;
 import com.playrole.repository.AnuncioCategoriaRepository;
+import com.playrole.repository.AnuncioGuardadoRepository;
 import com.playrole.repository.AnuncioRepository;
 import com.playrole.repository.CategoríaRepositoryInterface;
 import com.playrole.repository.PerfilPersonajeRepositoryInterface;
@@ -55,6 +61,7 @@ class AnuncioServiceTest {
 
     private AnuncioRepository anuncioRepository;
     private AnuncioCategoriaRepository anuncioCategoriaRepository;
+    private AnuncioGuardadoRepository anuncioGuardadoRepository;
     private PerfilPersonajeRepositoryInterface personajeRepository;
     private CategoríaRepositoryInterface categoriaRepository;
     private PresenceService presenceService;
@@ -64,11 +71,12 @@ class AnuncioServiceTest {
     void setUp() {
         anuncioRepository = mock(AnuncioRepository.class);
         anuncioCategoriaRepository = mock(AnuncioCategoriaRepository.class);
+        anuncioGuardadoRepository = mock(AnuncioGuardadoRepository.class);
         personajeRepository = mock(PerfilPersonajeRepositoryInterface.class);
         categoriaRepository = mock(CategoríaRepositoryInterface.class);
         presenceService = mock(PresenceService.class);
         service = new AnuncioServiceImpl(anuncioRepository, anuncioCategoriaRepository,
-                personajeRepository, categoriaRepository, presenceService);
+                anuncioGuardadoRepository, personajeRepository, categoriaRepository, presenceService);
     }
 
     private Usuario usuario(int id, RolUsuario rol) {
@@ -128,12 +136,24 @@ class AnuncioServiceTest {
             return a;
         });
 
-        AnuncioDTO resultado = service.crear(
-                crearDto("<p>Hola</p><script>alert(1)</script>", 5), authUsuario(owner));
+        CrearAnuncioDTO dto = crearDto("<p>Hola</p><script>alert(1)</script>", 5);
+        dto.setTipoEscena(TipoEscenaAnuncio.CASUAL);
+        dto.setRitmo(RitmoAnuncio.LENTO);
+        dto.setFormato(FormatoAnuncio.TEXTO);
+        dto.setBusco("<b>Compañero</b> de trama");
+        dto.setDisponibilidad("Noches");
+        dto.setZonaHoraria("UTC+1");
+        AnuncioDTO resultado = service.crear(dto, authUsuario(owner));
 
         assertFalse(resultado.isActivo());
         assertFalse(resultado.getContenido().contains("<script"));
         assertTrue(resultado.getContenido().contains("<p>Hola</p>"));
+        assertEquals(TipoEscenaAnuncio.CASUAL, resultado.getTipoEscena());
+        assertEquals(RitmoAnuncio.LENTO, resultado.getRitmo());
+        assertEquals(FormatoAnuncio.TEXTO, resultado.getFormato());
+        assertEquals("Compañero de trama", resultado.getBusco());
+        assertEquals("Noches", resultado.getDisponibilidad());
+        assertEquals("UTC+1", resultado.getZonaHoraria());
         assertEquals(1, resultado.getCategorias().size());
         assertEquals(10, resultado.getIdAnuncio());
         assertEquals(5, resultado.getPersonajeId());
@@ -142,6 +162,7 @@ class AnuncioServiceTest {
         verify(anuncioRepository).save(captor.capture());
         assertFalse(captor.getValue().isActivo());
         assertEquals(resultado.getContenido(), captor.getValue().getContenido());
+        assertEquals("Compañero de trama", captor.getValue().getBusco());
     }
 
     @Test
@@ -334,7 +355,7 @@ class AnuncioServiceTest {
                 .thenReturn(List.of(relacion(1, 1)));
 
         AnunciosRespuestaDTO respuesta = service.listar(null, null, null, null, null, null,
-                null, null, true, null, 9);
+                null, null, true, null, 9, null, null, null);
 
         assertEquals(1, respuesta.getAnuncios().size());
         assertEquals(1, respuesta.getAnuncios().get(0).getIdAnuncio());
@@ -357,13 +378,35 @@ class AnuncioServiceTest {
         when(anuncioCategoriaRepository.findByAnuncioIdIn(anyCollection())).thenReturn(List.of());
 
         AnunciosRespuestaDTO respuesta = service.listar(null, null, null, null, null, null,
-                null, null, false, List.of(99), 2);
+                null, null, false, List.of(99), 2, null, null, null);
 
         assertEquals(2, respuesta.getAnuncios().size());
         assertTrue(respuesta.isHayMas());
         // Sin el filtro también se informa del estado; se resuelve en un solo lote.
         assertTrue(respuesta.getAnuncios().get(0).isOnline());
         verify(presenceService).getOnlineStatusForCharacters(anySet());
+    }
+
+    @Test
+    void toggleGuardado_creaYEliminaGuardado() {
+        Usuario owner = usuario(1, RolUsuario.USER);
+        Anuncio anuncio = anuncio(10, personaje(5, owner), true);
+        when(anuncioRepository.findById(10)).thenReturn(Optional.of(anuncio));
+        when(anuncioGuardadoRepository.findByUsuarioUserIdAndAnuncioIdAnuncio(2, 10))
+                .thenReturn(Optional.empty(), Optional.of(new AnuncioGuardado()));
+        when(anuncioGuardadoRepository.countByAnuncioIds(anyCollection()))
+                .thenReturn(List.of(new AnuncioGuardadoRepository.ConteoGuardados() {
+                    public Integer getAnuncioId() { return 10; }
+                    public long getTotal() { return 1L; }
+                }), List.of());
+
+        GuardadoRespuestaDTO creado = service.toggleGuardado(10, 2);
+        GuardadoRespuestaDTO eliminado = service.toggleGuardado(10, 2);
+
+        assertTrue(creado.isGuardado());
+        assertFalse(eliminado.isGuardado());
+        verify(anuncioGuardadoRepository).save(any(AnuncioGuardado.class));
+        verify(anuncioGuardadoRepository).delete(any(AnuncioGuardado.class));
     }
 
     private Anuncio anuncio(int id, PerfilPersonaje p, boolean activo) {

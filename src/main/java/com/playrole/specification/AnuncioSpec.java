@@ -9,6 +9,9 @@ import java.util.Locale;
 import org.springframework.data.jpa.domain.Specification;
 
 import com.playrole.enums.EstadoPersonaje;
+import com.playrole.enums.FormatoAnuncio;
+import com.playrole.enums.RitmoAnuncio;
+import com.playrole.enums.TipoEscenaAnuncio;
 import com.playrole.model.Anuncio;
 import com.playrole.model.AnuncioCategoria;
 import com.playrole.model.BaneoGlobal;
@@ -34,7 +37,8 @@ public final class AnuncioSpec {
     public static Specification<Anuncio> filtrar(
             Integer usuarioId, String nombre, String genero, String raza, String clase,
             Integer edadMin, Integer edadMax,
-            Collection<Integer> categoriaIds, Collection<Integer> excluirIds) {
+            Collection<Integer> categoriaIds, Collection<Integer> excluirIds,
+            TipoEscenaAnuncio tipoEscena, RitmoAnuncio ritmo, FormatoAnuncio formato) {
 
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
@@ -62,6 +66,16 @@ public final class AnuncioSpec {
             }
             if (edadMax != null) {
                 predicates.add(cb.lessThanOrEqualTo(personaje.get("edadPersonaje"), edadMax));
+            }
+
+            if (tipoEscena != null) {
+                predicates.add(cb.equal(root.get("tipoEscena"), tipoEscena));
+            }
+            if (ritmo != null) {
+                predicates.add(cb.equal(root.get("ritmo"), ritmo));
+            }
+            if (formato != null) {
+                predicates.add(cb.equal(root.get("formato"), formato));
             }
 
             // Varias categorías = OR (pertenece a cualquiera de ellas), sin duplicados.

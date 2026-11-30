@@ -3,6 +3,10 @@ package com.playrole.dto;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.playrole.enums.FormatoAnuncio;
+import com.playrole.enums.RitmoAnuncio;
+import com.playrole.enums.TipoEscenaAnuncio;
+
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -14,6 +18,19 @@ public class ActualizarAnuncioDTO {
 
     /** Opcional: la UI permite guardar sin categorías. */
     private List<Integer> categoriaIds = new ArrayList<>();
+
+    private TipoEscenaAnuncio tipoEscena;
+    private RitmoAnuncio ritmo;
+    private FormatoAnuncio formato;
+
+    @Size(max = 280, message = "El campo 'busco' no puede superar 280 caracteres")
+    private String busco;
+
+    @Size(max = 280, message = "La disponibilidad no puede superar 280 caracteres")
+    private String disponibilidad;
+
+    @Size(max = 60, message = "La zona horaria no puede superar 60 caracteres")
+    private String zonaHoraria;
 
     public String getContenido() {
         return contenido;
@@ -29,5 +46,53 @@ public class ActualizarAnuncioDTO {
 
     public void setCategoriaIds(List<Integer> categoriaIds) {
         this.categoriaIds = categoriaIds;
+    }
+
+    public TipoEscenaAnuncio getTipoEscena() {
+        return tipoEscena;
+    }
+
+    public void setTipoEscena(TipoEscenaAnuncio tipoEscena) {
+        this.tipoEscena = tipoEscena;
+    }
+
+    public RitmoAnuncio getRitmo() {
+        return ritmo;
+    }
+
+    public void setRitmo(RitmoAnuncio ritmo) {
+        this.ritmo = ritmo;
+    }
+
+    public FormatoAnuncio getFormato() {
+        return formato;
+    }
+
+    public void setFormato(FormatoAnuncio formato) {
+        this.formato = formato;
+    }
+
+    public String getBusco() {
+        return busco;
+    }
+
+    public void setBusco(String busco) {
+        this.busco = busco;
+    }
+
+    public String getDisponibilidad() {
+        return disponibilidad;
+    }
+
+    public void setDisponibilidad(String disponibilidad) {
+        this.disponibilidad = disponibilidad;
+    }
+
+    public String getZonaHoraria() {
+        return zonaHoraria;
+    }
+
+    public void setZonaHoraria(String zonaHoraria) {
+        this.zonaHoraria = zonaHoraria;
     }
 }

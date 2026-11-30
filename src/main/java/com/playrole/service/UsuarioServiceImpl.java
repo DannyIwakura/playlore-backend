@@ -40,6 +40,7 @@ import com.playrole.model.ImagenPersonaje;
 import com.playrole.model.PerfilPersonaje;
 import com.playrole.model.Usuario;
 import com.playrole.repository.AnuncioCategoriaRepository;
+import com.playrole.repository.AnuncioGuardadoRepository;
 import com.playrole.repository.AnuncioRepository;
 import com.playrole.repository.BaneoGlobalRepository;
 import com.playrole.repository.DenunciaRepository;
@@ -92,6 +93,8 @@ public class UsuarioServiceImpl implements IUsuarioService {
     private AnuncioRepository anuncioRepositorio;
     @Autowired
     private AnuncioCategoriaRepository anuncioCategoriaRepositorio;
+    @Autowired
+    private AnuncioGuardadoRepository anuncioGuardadoRepositorio;
     @Autowired
     private DenunciaRepository denunciaRepositorio;
     @Autowired
@@ -274,6 +277,17 @@ public class UsuarioServiceImpl implements IUsuarioService {
         // Sesiones de personaje activas del usuario
         sesionRepositorio.deleteByUsuarioUserId(id);
 
+        // Guardados de anuncios (por cuenta) y guardados hechos por otros sobre sus anuncios
+        anuncioGuardadoRepositorio.deleteByUsuarioId(id);
+        List<Integer> anuncioIdsUsuario = personajeIds.isEmpty() ? List.of()
+                : personajeIds.stream()
+                        .flatMap(pid -> anuncioRepositorio.findByPersonajeId(pid).stream())
+                        .map(com.playrole.model.Anuncio::getIdAnuncio)
+                        .toList();
+        if (!anuncioIdsUsuario.isEmpty()) {
+            anuncioGuardadoRepositorio.deleteByAnuncioIds(anuncioIdsUsuario);
+        }
+
         // Amistades
         solicitudRepositorio.deleteByUsuarioId(id);
 
@@ -285,6 +299,11 @@ public class UsuarioServiceImpl implements IUsuarioService {
         // Contenido de cada personaje del usuario
         for (PerfilPersonaje personaje : personajes) {
             eliminarContenidoPersonaje(personaje);
+        }
+
+        // Guardados residuales sobre anuncios del usuario (defensa ante datos huérfanos/caché)
+        if (!anuncioIdsUsuario.isEmpty()) {
+            anuncioGuardadoRepositorio.deleteByAnuncioIds(anuncioIdsUsuario);
         }
 
         // Los borrados en lote no descartan las entidades gestionadas: sin este
@@ -323,6 +342,11 @@ public class UsuarioServiceImpl implements IUsuarioService {
         imagenRepositorio.deleteByPersonajeId(pid);
 
         // Anuncios RP: primero sus categorías y después los anuncios (orden por FKs)
+        List<Integer> anuncioIds = anuncioRepositorio.findByPersonajeId(pid).stream()
+                .map(com.playrole.model.Anuncio::getIdAnuncio).toList();
+        if (!anuncioIds.isEmpty()) {
+            anuncioGuardadoRepositorio.deleteByAnuncioIds(anuncioIds);
+        }
         anuncioCategoriaRepositorio.deleteByPersonajeId(pid);
         anuncioRepositorio.deleteByPersonajeId(pid);
 
