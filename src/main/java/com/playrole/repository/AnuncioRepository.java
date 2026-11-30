@@ -39,6 +39,11 @@ public interface AnuncioRepository extends JpaRepository<Anuncio, Integer>,
 
     @Modifying
     @Transactional
+    @Query("UPDATE Anuncio a SET a.contactos = a.contactos + 1 WHERE a.idAnuncio = :anuncioId")
+    int incrementarContactos(@Param("anuncioId") Integer anuncioId);
+
+    @Modifying
+    @Transactional
     @Query("DELETE FROM Anuncio a WHERE a.personaje.idPersonaje = :personajeId")
     void deleteByPersonajeId(@Param("personajeId") Integer personajeId);
 

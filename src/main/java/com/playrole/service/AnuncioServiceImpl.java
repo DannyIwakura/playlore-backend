@@ -17,11 +17,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.playrole.chat.auth.CharacterSessionPrincipal;
 import com.playrole.chat.service.PresenceService;
+import com.playrole.chat.dto.MensajePrivadoPersonajeDTO;
+import com.playrole.chat.service.MensajePrivadoPersonajeService;
 import com.playrole.dto.ActualizarAnuncioDTO;
 import com.playrole.dto.AnuncioCategoriaDTO;
 import com.playrole.dto.AnuncioDTO;
 import com.playrole.dto.AnunciosRespuestaDTO;
 import com.playrole.dto.CambiarActivoDTO;
+import com.playrole.dto.ContactarAnuncioDTO;
+import com.playrole.dto.ContactoAnuncioRespuestaDTO;
 import com.playrole.dto.CrearAnuncioDTO;
 import com.playrole.dto.GuardadoRespuestaDTO;
 import com.playrole.enums.FormatoAnuncio;
@@ -56,6 +60,7 @@ public class AnuncioServiceImpl implements AnuncioService {
     private static final int MAX_BUSCO = 280;
     private static final int MAX_DISPONIBILIDAD = 280;
     private static final int MAX_ZONA_HORARIA = 60;
+    private static final int MAX_MENSAJE_CONTACTO = 500;
 
     private final AnuncioRepository anuncioRepository;
     private final AnuncioCategoriaRepository anuncioCategoriaRepository;
@@ -63,19 +68,22 @@ public class AnuncioServiceImpl implements AnuncioService {
     private final PerfilPersonajeRepositoryInterface personajeRepository;
     private final CategoríaRepositoryInterface categoriaRepository;
     private final PresenceService presenceService;
+    private final MensajePrivadoPersonajeService mensajePrivadoService;
 
     public AnuncioServiceImpl(AnuncioRepository anuncioRepository,
             AnuncioCategoriaRepository anuncioCategoriaRepository,
             AnuncioGuardadoRepository anuncioGuardadoRepository,
             PerfilPersonajeRepositoryInterface personajeRepository,
             CategoríaRepositoryInterface categoriaRepository,
-            PresenceService presenceService) {
+            PresenceService presenceService,
+            MensajePrivadoPersonajeService mensajePrivadoService) {
         this.anuncioRepository = anuncioRepository;
         this.anuncioCategoriaRepository = anuncioCategoriaRepository;
         this.anuncioGuardadoRepository = anuncioGuardadoRepository;
         this.personajeRepository = personajeRepository;
         this.categoriaRepository = categoriaRepository;
         this.presenceService = presenceService;
+        this.mensajePrivadoService = mensajePrivadoService;
     }
 
     @Override
@@ -250,6 +258,54 @@ public class AnuncioServiceImpl implements AnuncioService {
         List<AnuncioDTO> dtos = aDTOs(anuncios, presenciaDe(anuncios), usuarioId);
         dtos.forEach(d -> d.setGuardado(true));
         return dtos;
+    }
+
+    @Override
+    @Transactional
+    public ContactoAnuncioRespuestaDTO contactar(Integer idAnuncio, ContactarAnuncioDTO dto, Authentication authentication) {
+        Anuncio anuncio = obtenerAnuncio(idAnuncio);
+        if (!anuncio.isActivo()) {
+            throw new BadRequestException("El anuncio no está activo");
+        }
+        PerfilPersonaje emisor = resolverPersonaje(dto.getPersonajeId(), authentication);
+        PerfilPersonaje receptor = anuncio.getPersonaje();
+        if (receptor == null || receptor.getIdPersonaje() == null) {
+            throw new ResourceNotFoundException("Personaje del anuncio no encontrado");
+        }
+        if (emisor.getIdPersonaje().equals(receptor.getIdPersonaje())) {
+            throw new BadRequestException("No puedes contactar con tu propio anuncio");
+        }
+
+        String contenido = construirMensajeContacto(anuncio, dto.getMensaje());
+        MensajePrivadoPersonajeDTO mensaje = mensajePrivadoService.enviarMensajeDesdeSistema(
+                emisor.getIdPersonaje(), receptor.getIdPersonaje(), contenido);
+
+        anuncioRepository.incrementarContactos(idAnuncio);
+        int contactos = anuncio.getContactos() + 1;
+        anuncio.setContactos(contactos);
+
+        return new ContactoAnuncioRespuestaDTO(idAnuncio, receptor.getIdPersonaje(),
+                receptor.getIdPersonaje(), mensaje.getId(), contactos);
+    }
+
+    private String construirMensajeContacto(Anuncio anuncio, String mensajeUsuario) {
+        String base = "Hola, me interesa tu anuncio";
+        String nombre = anuncio.getPersonaje() != null ? anuncio.getPersonaje().getNombre() : null;
+        if (nombre != null && !nombre.isBlank()) {
+            base += " de " + nombre;
+        }
+        base += " (#" + anuncio.getIdAnuncio() + ").";
+        if (mensajeUsuario == null || mensajeUsuario.isBlank()) {
+            return base;
+        }
+        String limpio = HtmlUtils.toPlainText(mensajeUsuario);
+        if (limpio == null || limpio.isBlank()) {
+            return base;
+        }
+        if (limpio.length() > MAX_MENSAJE_CONTACTO) {
+            limpio = limpio.substring(0, MAX_MENSAJE_CONTACTO).trim();
+        }
+        return base + "\n\n" + limpio;
     }
 
     @Override

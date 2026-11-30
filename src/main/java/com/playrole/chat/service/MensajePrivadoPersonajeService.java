@@ -55,6 +55,19 @@ public class MensajePrivadoPersonajeService {
 
     @Transactional
     public MensajePrivadoPersonajeDTO enviarMensaje(Integer emisorId, Integer receptorId, String contenido) {
+        return enviarMensajeInterno(emisorId, receptorId, contenido);
+    }
+
+    /**
+     * Envía un DM reutilizando la validación/sanitización/flood de mensajes privados.
+     * Pensado para CTAs internos (p. ej. contacto desde anuncio) donde el emisor ya fue autenticado.
+     */
+    @Transactional
+    public MensajePrivadoPersonajeDTO enviarMensajeDesdeSistema(Integer emisorId, Integer receptorId, String contenido) {
+        return enviarMensajeInterno(emisorId, receptorId, contenido);
+    }
+
+    private MensajePrivadoPersonajeDTO enviarMensajeInterno(Integer emisorId, Integer receptorId, String contenido) {
         if (emisorId.equals(receptorId)) {
             throw new BadRequestException("No puedes enviarte mensajes a ti mismo");
         }

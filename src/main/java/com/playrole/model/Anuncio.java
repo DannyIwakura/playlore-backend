@@ -79,6 +79,10 @@ public class Anuncio implements Serializable {
     @Column(name = "zona_horaria", length = 60)
     private String zonaHoraria;
 
+    @Basic(optional = false)
+    @Column(name = "contactos", nullable = false)
+    private int contactos = 0;
+
     // EAGER deliberado: los listados necesitan los datos del personaje y así
     // evitamos una consulta por anuncio. El usuario se resuelve en lote en el service.
     @JoinColumn(name = "personaje_id", referencedColumnName = "id_personaje")
@@ -182,6 +186,14 @@ public class Anuncio implements Serializable {
 
     public void setZonaHoraria(String zonaHoraria) {
         this.zonaHoraria = zonaHoraria;
+    }
+
+    public int getContactos() {
+        return contactos;
+    }
+
+    public void setContactos(int contactos) {
+        this.contactos = contactos;
     }
 
     public PerfilPersonaje getPersonaje() {

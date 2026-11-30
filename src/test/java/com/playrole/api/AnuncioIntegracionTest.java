@@ -44,6 +44,7 @@ import com.playrole.model.BaneoGlobal;
 import com.playrole.model.Categoria;
 import com.playrole.model.PerfilPersonaje;
 import com.playrole.model.Usuario;
+import com.playrole.chat.repository.MensajePrivadoPersonajeRepository;
 import com.playrole.repository.AnuncioCategoriaRepository;
 import com.playrole.repository.AnuncioGuardadoRepository;
 import com.playrole.repository.AnuncioRepository;
@@ -79,6 +80,8 @@ class AnuncioIntegracionTest {
     @Autowired
     private BaneoGlobalRepository baneoRepo;
     @Autowired
+    private MensajePrivadoPersonajeRepository mensajePrivadoRepo;
+    @Autowired
     private PasswordEncoder passwordEncoder;
     @Autowired
     private JwtUtils jwtUtils;
@@ -89,6 +92,7 @@ class AnuncioIntegracionTest {
 
     @BeforeEach
     void limpiarBase() {
+        mensajePrivadoRepo.deleteAll();
         anuncioGuardadoRepo.deleteAll();
         anuncioCategoriaRepo.deleteAll();
         anuncioRepo.deleteAll();
@@ -488,6 +492,27 @@ class AnuncioIntegracionTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.anuncios", hasSize(1)))
                 .andExpect(jsonPath("$.anuncios[0].idAnuncio").value(a1.getIdAnuncio()));
+    }
+
+    @Test
+    void contactar_anuncioActivo_enviaDmYCuentaContacto() throws Exception {
+        Usuario owner = crearUsuario("owner", RolUsuario.USER);
+        Usuario lector = crearUsuario("lector", RolUsuario.USER);
+        PerfilPersonaje pOwner = crearPersonaje(owner, "Kael", EstadoPersonaje.ACTIVO, "masculino", "Elfo", "Mago", 25);
+        PerfilPersonaje pLector = crearPersonaje(lector, "Mira", EstadoPersonaje.ACTIVO, "femenino", "Humana", "Pícara", 22);
+        Anuncio anuncio = crearAnuncio(pOwner, "Hola", true, crearCategoria("Fantasía"));
+
+        mockMvc.perform(post("/anuncios/" + anuncio.getIdAnuncio() + "/contactar")
+                        .header("Authorization", "Bearer " + token(lector))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"personajeId\":" + pLector.getIdPersonaje() + ",\"mensaje\":\"Me interesa\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.anuncioId").value(anuncio.getIdAnuncio()))
+                .andExpect(jsonPath("$.personajeDestinoId").value(pOwner.getIdPersonaje()))
+                .andExpect(jsonPath("$.contactos").value(1));
+
+        Anuncio recargado = anuncioRepo.findById(anuncio.getIdAnuncio()).orElseThrow();
+        assertEquals(1, recargado.getContactos());
     }
 
     @Test
