@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.playrole.dto.ActualizarAnuncioDTO;
 import com.playrole.dto.AnuncioDTO;
+import com.playrole.dto.AnuncioRecomendadoDTO;
 import com.playrole.dto.AnunciosRespuestaDTO;
 import com.playrole.dto.CambiarActivoDTO;
 import com.playrole.dto.ContactarAnuncioDTO;
@@ -66,6 +67,13 @@ public class AnuncioController {
                 nombre, genero, raza, clase, edadMin, edadMax,
                 categoriaIds, soloOnline, excluirIds, size,
                 tipoEscena, ritmo, formato, estadoRp, soloBuscandoRol);
+    }
+
+    @GetMapping("/recomendados")
+    public List<AnuncioRecomendadoDTO> recomendados(
+            @RequestParam(defaultValue = "9") int size,
+            Authentication authentication) {
+        return anuncioService.recomendados(AuthUtils.obtenerUserId(authentication), size);
     }
 
     @GetMapping("/mios")

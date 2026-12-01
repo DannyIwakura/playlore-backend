@@ -148,6 +148,55 @@ class EstadoRpIntegracionTest {
     }
 
     @Test
+    void recomendados_ordenaPorCompatibilidadYExplicaLasRazones() throws Exception {
+        Usuario yo = crearUsuario("yo", RolUsuario.USER);
+        Usuario otro = crearUsuario("otro", RolUsuario.USER);
+        PerfilPersonaje mio = crearPersonaje(yo, "Yo");
+
+        Anuncio propio = new Anuncio();
+        propio.setContenido("<p>Mi anuncio</p>");
+        propio.setActivo(true);
+        propio.setPersonaje(mio);
+        propio.setTipoEscena(com.playrole.enums.TipoEscenaAnuncio.CASUAL);
+        propio.setRitmo(com.playrole.enums.RitmoAnuncio.LENTO);
+        propio.setFormato(com.playrole.enums.FormatoAnuncio.TEXTO);
+        propio.setFechaCreacion(new Date());
+        anuncioRepo.save(propio);
+
+        PerfilPersonaje candidato = crearPersonaje(otro, "Kael");
+        candidato.setEstadoRp(EstadoRpPersonaje.BUSCANDO_ROL);
+        personajeRepo.save(candidato);
+        Anuncio compatible = new Anuncio();
+        compatible.setContenido("<p>Compatible</p>");
+        compatible.setActivo(true);
+        compatible.setPersonaje(candidato);
+        compatible.setTipoEscena(com.playrole.enums.TipoEscenaAnuncio.CASUAL);
+        compatible.setRitmo(com.playrole.enums.RitmoAnuncio.LENTO);
+        compatible.setFormato(com.playrole.enums.FormatoAnuncio.TEXTO);
+        compatible.setFechaCreacion(new Date());
+        anuncioRepo.save(compatible);
+
+        PerfilPersonaje otroPersonaje = crearPersonaje(otro, "Mira");
+        Anuncio noCompatible = new Anuncio();
+        noCompatible.setContenido("<p>Otro</p>");
+        noCompatible.setActivo(true);
+        noCompatible.setPersonaje(otroPersonaje);
+        noCompatible.setTipoEscena(com.playrole.enums.TipoEscenaAnuncio.ONE_SHOT);
+        noCompatible.setRitmo(com.playrole.enums.RitmoAnuncio.RAPIDO);
+        noCompatible.setFormato(com.playrole.enums.FormatoAnuncio.VOZ);
+        noCompatible.setFechaCreacion(new Date());
+        anuncioRepo.save(noCompatible);
+
+        mockMvc.perform(get("/anuncios/recomendados")
+                        .header("Authorization", "Bearer " + token(yo)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].anuncio.idAnuncio").value(compatible.getIdAnuncio()))
+                .andExpect(jsonPath("$[0].score").value(org.hamcrest.Matchers.greaterThan(0)))
+                .andExpect(jsonPath("$[0].razones").isNotEmpty());
+    }
+
+    @Test
     void listarAnuncios_soloBuscandoRol_filtraPorElEstadoDelAutor() throws Exception {
         Usuario owner = crearUsuario("owner", RolUsuario.USER);
         Usuario lector = crearUsuario("lector", RolUsuario.USER);

@@ -18,6 +18,11 @@ public interface PersonajeCategoriaRepositoryInterface extends JpaRepository<Per
     List<PersonajeCategoria> findByIdCategoriaIdCategoria(Integer idCategoria);
     boolean existsByIdCategoriaIdCategoria(Integer idCategoria);
 
+    /** Categorías de todos los personajes de una cuenta, en una sola consulta (F14). */
+    @Query("SELECT pc.idCategoria.idCategoria AS categoriaId "
+            + "FROM PersonajeCategoria pc WHERE pc.idPersonaje.userId.userId = :usuarioId")
+    List<Integer> findCategoriaIdsByUsuario(@Param("usuarioId") Integer usuarioId);
+
     @Modifying
     @Transactional
     @Query("DELETE FROM PersonajeCategoria pc WHERE pc.idPersonaje.idPersonaje = :idPersonaje")
