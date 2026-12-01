@@ -36,4 +36,12 @@ public final class ModeracionUtils {
         }
         return calcularExpiracion(duracion);
     }
+
+    /**
+     * Escenas abiertas (F15): mismas duraciones que las suspensiones;
+     * INDEFINIDA o vacío significa que la escena no vence sola.
+     */
+    public static Date calcularExpiracionEscena(String duracion) {
+        return calcularExpiracionSuspension(duracion);
+    }
 }

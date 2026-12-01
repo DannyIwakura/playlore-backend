@@ -70,6 +70,18 @@ public class Canal implements Serializable {
     @Column(name = "motivo_suspension", length = 255)
     private String motivoSuspension;
 
+    /** Gancho corto de la escena (F15). Texto plano saneado, opcional. */
+    @Column(name = "gancho", length = 140)
+    private String gancho;
+
+    /** Marca de "escena abierta" (F15). Indefinida cuando no tiene vencimiento. */
+    @Column(name = "escena_abierta", nullable = false)
+    private boolean escenaAbierta = false;
+
+    @Column(name = "escena_abierta_hasta")
+    @Temporal(TemporalType.TIMESTAMP)
+    private Date escenaAbiertaHasta;
+
     public Canal() {}
 
     public Canal(Integer idCanal) {
@@ -123,6 +135,25 @@ public class Canal implements Serializable {
 
     public String getMotivoSuspension() { return motivoSuspension; }
     public void setMotivoSuspension(String motivoSuspension) { this.motivoSuspension = motivoSuspension; }
+
+    public String getGancho() { return gancho; }
+    public void setGancho(String gancho) { this.gancho = gancho; }
+
+    public boolean isEscenaAbierta() { return escenaAbierta; }
+    public void setEscenaAbierta(boolean escenaAbierta) { this.escenaAbierta = escenaAbierta; }
+
+    public Date getEscenaAbiertaHasta() { return escenaAbiertaHasta; }
+    public void setEscenaAbiertaHasta(Date escenaAbiertaHasta) { this.escenaAbiertaHasta = escenaAbiertaHasta; }
+
+    /**
+     * La escena está abierta mientras la marca siga activa y no haya vencido.
+     * Igual que con las suspensiones, las consultas y los DTOs usan este método
+     * para no depender de un scheduler que limpie los vencimientos.
+     */
+    public boolean isEscenaAbiertaActiva() {
+        return escenaAbierta
+                && (escenaAbiertaHasta == null || escenaAbiertaHasta.after(new Date()));
+    }
 
     /**
      * Una suspension es efectiva mientras siga marcada y no haya vencido.

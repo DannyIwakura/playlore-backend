@@ -19,6 +19,9 @@ public class CanalDTO {
     private String imagenUrl;
     private Integer miembroCount;
     private String miRol;
+    private String gancho;
+    private boolean escenaAbierta;
+    private Date escenaAbiertaHasta;
 
     public static CanalDTO fromEntity(Canal canal) {
         CanalDTO dto = new CanalDTO();
@@ -30,6 +33,9 @@ public class CanalDTO {
         dto.setVisible(canal.isVisible());
         dto.setImagenUrl(canal.getImagenUrl());
         dto.setFechaCreacion(canal.getFechaCreacion());
+        dto.setGancho(canal.getGancho());
+        dto.setEscenaAbierta(canal.isEscenaAbiertaActiva());
+        dto.setEscenaAbiertaHasta(canal.getEscenaAbiertaHasta());
         if (canal.getCreador() != null) {
             dto.setCreadorId(canal.getCreador().getIdPersonaje());
             dto.setCreadorNombre(canal.getCreador().getNombre());
@@ -76,4 +82,13 @@ public class CanalDTO {
 
     public String getMiRol() { return miRol; }
     public void setMiRol(String miRol) { this.miRol = miRol; }
+
+    public String getGancho() { return gancho; }
+    public void setGancho(String gancho) { this.gancho = gancho; }
+
+    public boolean isEscenaAbierta() { return escenaAbierta; }
+    public void setEscenaAbierta(boolean escenaAbierta) { this.escenaAbierta = escenaAbierta; }
+
+    public Date getEscenaAbiertaHasta() { return escenaAbiertaHasta; }
+    public void setEscenaAbiertaHasta(Date escenaAbiertaHasta) { this.escenaAbiertaHasta = escenaAbiertaHasta; }
 }

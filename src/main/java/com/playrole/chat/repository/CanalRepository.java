@@ -59,6 +59,17 @@ public interface CanalRepository extends JpaRepository<Canal, Integer> {
                                                 @Param("roles") Collection<RolCanal> roles,
                                                 @Param("ahora") Date ahora);
 
+    /**
+     * Escenas abiertas vigentes (F15): excluye las que ya vencieron y las
+     * suspendidas. Un vencimiento null significa escena indefinida.
+     */
+    @Query("SELECT c FROM Canal c WHERE c.visible = true AND c.privado = false " +
+           "AND c.escenaAbierta = true " +
+           "AND (c.escenaAbiertaHasta IS NULL OR c.escenaAbiertaHasta > :ahora) " +
+           "AND (c.suspendido = false OR (c.suspendidoHasta IS NOT NULL AND c.suspendidoHasta <= :ahora)) " +
+           "ORDER BY c.fechaCreacion DESC")
+    List<Canal> findEscenasAbiertasPublicas(@Param("ahora") Date ahora);
+
     long countByCreadorIdPersonaje(Integer creadorId);
 
     List<Canal> findByCreadorIdPersonaje(Integer creadorId);
