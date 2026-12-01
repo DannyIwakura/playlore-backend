@@ -11,6 +11,7 @@ import com.playrole.dto.CambiarActivoDTO;
 import com.playrole.dto.ContactarAnuncioDTO;
 import com.playrole.dto.ContactoAnuncioRespuestaDTO;
 import com.playrole.dto.CrearAnuncioDTO;
+import com.playrole.dto.AnuncioRecomendadoDTO;
 import com.playrole.dto.GuardadoRespuestaDTO;
 import com.playrole.enums.EstadoRpPersonaje;
 import com.playrole.enums.FormatoAnuncio;
@@ -45,6 +46,9 @@ public interface AnuncioService {
     List<AnuncioDTO> misGuardados(Integer usuarioId);
 
     ContactoAnuncioRespuestaDTO contactar(Integer idAnuncio, ContactarAnuncioDTO dto, Authentication authentication);
+
+    /** Recomendaciones con score explicable para la cuenta autenticada. */
+    List<AnuncioRecomendadoDTO> recomendados(Integer usuarioId, int size);
 
     boolean existeCategoriaEnAnuncios(Integer idCategoria);
 }

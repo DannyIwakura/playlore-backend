@@ -34,6 +34,7 @@ import com.playrole.chat.service.MensajePrivadoPersonajeService;
 import com.playrole.chat.service.PresenceService;
 import com.playrole.dto.ActualizarAnuncioDTO;
 import com.playrole.dto.AnuncioDTO;
+import com.playrole.dto.AnuncioRecomendadoDTO;
 import com.playrole.dto.AnunciosRespuestaDTO;
 import com.playrole.dto.CambiarActivoDTO;
 import com.playrole.dto.ContactarAnuncioDTO;
@@ -41,6 +42,7 @@ import com.playrole.dto.ContactoAnuncioRespuestaDTO;
 import com.playrole.dto.CrearAnuncioDTO;
 import com.playrole.dto.GuardadoRespuestaDTO;
 import com.playrole.enums.EstadoPersonaje;
+import com.playrole.enums.EstadoRpPersonaje;
 import com.playrole.enums.FormatoAnuncio;
 import com.playrole.enums.RitmoAnuncio;
 import com.playrole.enums.RolUsuario;
@@ -58,6 +60,7 @@ import com.playrole.repository.AnuncioGuardadoRepository;
 import com.playrole.repository.AnuncioRepository;
 import com.playrole.repository.CategoríaRepositoryInterface;
 import com.playrole.repository.PerfilPersonajeRepositoryInterface;
+import com.playrole.repository.PersonajeCategoriaRepositoryInterface;
 import com.playrole.security.CustomUserDetails;
 
 class AnuncioServiceTest {
@@ -66,6 +69,7 @@ class AnuncioServiceTest {
     private AnuncioCategoriaRepository anuncioCategoriaRepository;
     private AnuncioGuardadoRepository anuncioGuardadoRepository;
     private PerfilPersonajeRepositoryInterface personajeRepository;
+    private PersonajeCategoriaRepositoryInterface personajeCategoriaRepository;
     private CategoríaRepositoryInterface categoriaRepository;
     private PresenceService presenceService;
     private MensajePrivadoPersonajeService mensajePrivadoService;
@@ -77,12 +81,13 @@ class AnuncioServiceTest {
         anuncioCategoriaRepository = mock(AnuncioCategoriaRepository.class);
         anuncioGuardadoRepository = mock(AnuncioGuardadoRepository.class);
         personajeRepository = mock(PerfilPersonajeRepositoryInterface.class);
+        personajeCategoriaRepository = mock(PersonajeCategoriaRepositoryInterface.class);
         categoriaRepository = mock(CategoríaRepositoryInterface.class);
         presenceService = mock(PresenceService.class);
         mensajePrivadoService = mock(MensajePrivadoPersonajeService.class);
         service = new AnuncioServiceImpl(anuncioRepository, anuncioCategoriaRepository,
-                anuncioGuardadoRepository, personajeRepository, categoriaRepository, presenceService,
-                mensajePrivadoService);
+                anuncioGuardadoRepository, personajeRepository, personajeCategoriaRepository,
+                categoriaRepository, presenceService, mensajePrivadoService);
     }
 
     private Usuario usuario(int id, RolUsuario rol) {
@@ -391,6 +396,45 @@ class AnuncioServiceTest {
         // Sin el filtro también se informa del estado; se resuelve en un solo lote.
         assertTrue(respuesta.getAnuncios().get(0).isOnline());
         verify(presenceService).getOnlineStatusForCharacters(anySet());
+    }
+
+    @Test
+    void recomendados_ordenaPorScoreYDevuelveRazonesExplicables() {
+        Usuario yo = usuario(1, RolUsuario.USER);
+        Usuario otro = usuario(2, RolUsuario.USER);
+        Anuncio propio = anuncio(1, personaje(5, yo), true);
+        propio.setTipoEscena(TipoEscenaAnuncio.CASUAL);
+        propio.setRitmo(RitmoAnuncio.LENTO);
+        propio.setFormato(FormatoAnuncio.TEXTO);
+
+        Anuncio compatible = anuncio(10, personaje(11, otro), true);
+        compatible.setTipoEscena(TipoEscenaAnuncio.CASUAL);
+        compatible.setRitmo(RitmoAnuncio.LENTO);
+        compatible.setFormato(FormatoAnuncio.TEXTO);
+        compatible.getPersonaje().setEstadoRp(EstadoRpPersonaje.BUSCANDO_ROL);
+        Anuncio otroAnuncio = anuncio(11, personaje(12, otro), true);
+
+        when(anuncioRepository.findAll(any(Specification.class)))
+                .thenReturn(List.of(otroAnuncio, compatible));
+        when(personajeCategoriaRepository.findCategoriaIdsByUsuario(1)).thenReturn(List.of(7));
+        when(anuncioRepository.findByUsuarioId(1)).thenReturn(List.of(propio));
+        when(presenceService.getOnlineStatusForCharacters(anySet()))
+                .thenReturn(Map.of(11, true, 12, false));
+        when(anuncioRepository.findUsuarioIdsByAnuncioIds(anyCollection()))
+                .thenReturn(List.of(usuarioProyeccion(10, 2), usuarioProyeccion(11, 2)));
+        when(anuncioCategoriaRepository.findByAnuncioIdIn(anyCollection()))
+                .thenReturn(List.of(relacion(10, 7)));
+
+        List<AnuncioRecomendadoDTO> resultado = service.recomendados(1, 9);
+
+        assertEquals(2, resultado.size());
+        assertEquals(10, resultado.get(0).getAnuncio().getIdAnuncio());
+        assertTrue(resultado.get(0).getScore() > resultado.get(1).getScore());
+        assertTrue(resultado.get(0).getRazones().stream()
+                .anyMatch(razon -> razon.contains("Coincidís")));
+        assertTrue(resultado.get(0).getRazones().stream()
+                .anyMatch(razon -> razon.contains("buscando rol")));
+        verify(personajeCategoriaRepository).findCategoriaIdsByUsuario(1);
     }
 
     @Test

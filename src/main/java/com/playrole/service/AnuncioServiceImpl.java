@@ -2,10 +2,12 @@ package com.playrole.service;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -22,6 +24,7 @@ import com.playrole.chat.service.MensajePrivadoPersonajeService;
 import com.playrole.dto.ActualizarAnuncioDTO;
 import com.playrole.dto.AnuncioCategoriaDTO;
 import com.playrole.dto.AnuncioDTO;
+import com.playrole.dto.AnuncioRecomendadoDTO;
 import com.playrole.dto.AnunciosRespuestaDTO;
 import com.playrole.dto.CambiarActivoDTO;
 import com.playrole.dto.ContactarAnuncioDTO;
@@ -46,6 +49,7 @@ import com.playrole.repository.AnuncioGuardadoRepository;
 import com.playrole.repository.AnuncioRepository;
 import com.playrole.repository.CategoríaRepositoryInterface;
 import com.playrole.repository.PerfilPersonajeRepositoryInterface;
+import com.playrole.repository.PersonajeCategoriaRepositoryInterface;
 import com.playrole.specification.AnuncioSpec;
 import com.playrole.utils.AuthUtils;
 import com.playrole.utils.HtmlUtils;
@@ -62,11 +66,21 @@ public class AnuncioServiceImpl implements AnuncioService {
     private static final int MAX_DISPONIBILIDAD = 280;
     private static final int MAX_ZONA_HORARIA = 60;
     private static final int MAX_MENSAJE_CONTACTO = 500;
+    private static final int MAX_RECOMENDADOS = 20;
+    private static final int PUNTOS_CATEGORIA = 30;
+    private static final int PUNTOS_ESCENA = 15;
+    private static final int PUNTOS_RITMO = 10;
+    private static final int PUNTOS_FORMATO = 10;
+    private static final int PUNTOS_ONLINE = 10;
+    private static final int PUNTOS_BUSCANDO_ROL = 10;
+    private static final int PUNTOS_RECIENTE = 5;
+    private static final long DIAS_RECIENTE = 7L;
 
     private final AnuncioRepository anuncioRepository;
     private final AnuncioCategoriaRepository anuncioCategoriaRepository;
     private final AnuncioGuardadoRepository anuncioGuardadoRepository;
     private final PerfilPersonajeRepositoryInterface personajeRepository;
+    private final PersonajeCategoriaRepositoryInterface personajeCategoriaRepository;
     private final CategoríaRepositoryInterface categoriaRepository;
     private final PresenceService presenceService;
     private final MensajePrivadoPersonajeService mensajePrivadoService;
@@ -75,6 +89,7 @@ public class AnuncioServiceImpl implements AnuncioService {
             AnuncioCategoriaRepository anuncioCategoriaRepository,
             AnuncioGuardadoRepository anuncioGuardadoRepository,
             PerfilPersonajeRepositoryInterface personajeRepository,
+            PersonajeCategoriaRepositoryInterface personajeCategoriaRepository,
             CategoríaRepositoryInterface categoriaRepository,
             PresenceService presenceService,
             MensajePrivadoPersonajeService mensajePrivadoService) {
@@ -82,6 +97,7 @@ public class AnuncioServiceImpl implements AnuncioService {
         this.anuncioCategoriaRepository = anuncioCategoriaRepository;
         this.anuncioGuardadoRepository = anuncioGuardadoRepository;
         this.personajeRepository = personajeRepository;
+        this.personajeCategoriaRepository = personajeCategoriaRepository;
         this.categoriaRepository = categoriaRepository;
         this.presenceService = presenceService;
         this.mensajePrivadoService = mensajePrivadoService;
@@ -206,6 +222,105 @@ public class AnuncioServiceImpl implements AnuncioService {
         List<Anuncio> lote = filtrados.subList(0, Math.min(tamanio, filtrados.size()));
 
         return new AnunciosRespuestaDTO(aDTOs(lote, presencia, usuarioId), hayMas);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AnuncioRecomendadoDTO> recomendados(Integer usuarioId, int size) {
+        Specification<Anuncio> spec = AnuncioSpec.filtrar(
+                usuarioId, null, null, null, null, null, null,
+                null, null, null, null, null, null, false);
+        List<Anuncio> candidatos = anuncioRepository.findAll(spec);
+        if (candidatos.isEmpty()) {
+            return List.of();
+        }
+
+        // Todas las preferencias se resuelven en consultas fijas, nunca por anuncio.
+        Preferencias preferencias = obtenerPreferencias(usuarioId);
+        Map<Integer, Boolean> presencia = presenciaDe(candidatos);
+        List<AnuncioDTO> dtos = aDTOs(candidatos, presencia, usuarioId);
+
+        int limite = Math.min(Math.max(size, 1), MAX_RECOMENDADOS);
+        return dtos.stream()
+                .map(dto -> puntuar(dto, preferencias))
+                .sorted(Comparator.comparingInt(AnuncioRecomendadoDTO::getScore).reversed()
+                        .thenComparingInt(r -> r.getAnuncio().getIdAnuncio()))
+                .limit(limite)
+                .collect(Collectors.toList());
+    }
+
+    private Preferencias obtenerPreferencias(Integer usuarioId) {
+        if (usuarioId == null) {
+            return new Preferencias(Set.of(), Set.of(), Set.of(), Set.of());
+        }
+        Set<Integer> categorias = new java.util.HashSet<>(
+                personajeCategoriaRepository.findCategoriaIdsByUsuario(usuarioId));
+        List<Anuncio> propios = anuncioRepository.findByUsuarioId(usuarioId);
+        Set<TipoEscenaAnuncio> escenas = propios.stream().map(Anuncio::getTipoEscena)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Set<RitmoAnuncio> ritmos = propios.stream().map(Anuncio::getRitmo)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Set<FormatoAnuncio> formatos = propios.stream().map(Anuncio::getFormato)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        return new Preferencias(categorias, escenas, ritmos, formatos);
+    }
+
+    private AnuncioRecomendadoDTO puntuar(AnuncioDTO dto, Preferencias preferencias) {
+        int score = 0;
+        List<String> razones = new ArrayList<>();
+
+        List<String> categoriasCompartidas = dto.getCategorias().stream()
+                .filter(c -> c.getIdCategoria() != null
+                        && preferencias.categoriaIds().contains(c.getIdCategoria()))
+                .map(c -> c.getNombre())
+                .filter(Objects::nonNull)
+                .limit(2)
+                .collect(Collectors.toList());
+        long totalCompartidas = dto.getCategorias().stream()
+                .filter(c -> c.getIdCategoria() != null
+                        && preferencias.categoriaIds().contains(c.getIdCategoria()))
+                .count();
+        if (totalCompartidas > 0) {
+            score += PUNTOS_CATEGORIA;
+            if (categoriasCompartidas.isEmpty()) {
+                razones.add("Coincidís en " + totalCompartidas + " categoría(s)");
+            } else {
+                razones.add("Coincidís en " + String.join(", ", categoriasCompartidas));
+            }
+        }
+
+        if (dto.getTipoEscena() != null && preferencias.escenas().contains(dto.getTipoEscena())) {
+            score += PUNTOS_ESCENA;
+            razones.add("Mismo tipo de escena: " + dto.getTipoEscena());
+        }
+        if (dto.getRitmo() != null && preferencias.ritmos().contains(dto.getRitmo())) {
+            score += PUNTOS_RITMO;
+            razones.add("Ritmo compatible: " + dto.getRitmo());
+        }
+        if (dto.getFormato() != null && preferencias.formatos().contains(dto.getFormato())) {
+            score += PUNTOS_FORMATO;
+            razones.add("Formato compatible: " + dto.getFormato());
+        }
+        if (dto.isOnline()) {
+            score += PUNTOS_ONLINE;
+            razones.add("El personaje está conectado ahora");
+        }
+        if (dto.getEstadoRp() == EstadoRpPersonaje.BUSCANDO_ROL) {
+            score += PUNTOS_BUSCANDO_ROL;
+            razones.add("Está buscando rol ahora");
+        }
+        long dias = dto.getFechaCreacion() == null ? Long.MAX_VALUE
+                : (System.currentTimeMillis() - dto.getFechaCreacion().getTime()) / 86_400_000L;
+        if (dias >= 0 && dias <= DIAS_RECIENTE) {
+            score += PUNTOS_RECIENTE;
+            razones.add("Anuncio publicado recientemente");
+        }
+
+        return new AnuncioRecomendadoDTO(dto, Math.min(score, 100), razones);
+    }
+
+    private record Preferencias(Set<Integer> categoriaIds, Set<TipoEscenaAnuncio> escenas,
+            Set<RitmoAnuncio> ritmos, Set<FormatoAnuncio> formatos) {
     }
 
     @Override
