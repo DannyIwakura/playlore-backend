@@ -9,6 +9,10 @@ import com.playrole.dto.AnuncioDTO;
 import com.playrole.dto.AnunciosRespuestaDTO;
 import com.playrole.dto.CambiarActivoDTO;
 import com.playrole.dto.CrearAnuncioDTO;
+import com.playrole.dto.GuardadoRespuestaDTO;
+import com.playrole.enums.FormatoAnuncio;
+import com.playrole.enums.RitmoAnuncio;
+import com.playrole.enums.TipoEscenaAnuncio;
 
 public interface AnuncioService {
 
@@ -23,13 +27,18 @@ public interface AnuncioService {
     /** Listado público: nunca incluye anuncios de la cuenta autenticada. */
     AnunciosRespuestaDTO listar(Integer usuarioId, String nombre, String genero, String raza,
             String clase, Integer edadMin, Integer edadMax, List<Integer> categoriaIds,
-            boolean soloOnline, List<Integer> excluirIds, int size);
+            boolean soloOnline, List<Integer> excluirIds, int size,
+            TipoEscenaAnuncio tipoEscena, RitmoAnuncio ritmo, FormatoAnuncio formato);
 
     /** Todos los anuncios (activos e inactivos) de la cuenta. */
     List<AnuncioDTO> misAnuncios(Integer usuarioId);
 
     /** Solo anuncios activos del personaje. */
     List<AnuncioDTO> porPersonaje(Integer idPersonaje);
+
+    GuardadoRespuestaDTO toggleGuardado(Integer idAnuncio, Integer usuarioId);
+
+    List<AnuncioDTO> misGuardados(Integer usuarioId);
 
     boolean existeCategoriaEnAnuncios(Integer idCategoria);
 }

@@ -45,6 +45,7 @@ import com.playrole.model.Categoria;
 import com.playrole.model.PerfilPersonaje;
 import com.playrole.model.Usuario;
 import com.playrole.repository.AnuncioCategoriaRepository;
+import com.playrole.repository.AnuncioGuardadoRepository;
 import com.playrole.repository.AnuncioRepository;
 import com.playrole.repository.BaneoGlobalRepository;
 import com.playrole.repository.CategoríaRepositoryInterface;
@@ -74,6 +75,8 @@ class AnuncioIntegracionTest {
     @Autowired
     private AnuncioCategoriaRepository anuncioCategoriaRepo;
     @Autowired
+    private AnuncioGuardadoRepository anuncioGuardadoRepo;
+    @Autowired
     private BaneoGlobalRepository baneoRepo;
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -86,6 +89,7 @@ class AnuncioIntegracionTest {
 
     @BeforeEach
     void limpiarBase() {
+        anuncioGuardadoRepo.deleteAll();
         anuncioCategoriaRepo.deleteAll();
         anuncioRepo.deleteAll();
         personajeCategoriaRepo.deleteAll();
@@ -194,11 +198,19 @@ class AnuncioIntegracionTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"contenido\":\"<p>Buscando grupo</p><script>alert(1)</script>\","
                                 + "\"categoriaIds\":[" + categoria.getIdCategoria() + "],"
-                                + "\"personajeId\":" + p.getIdPersonaje() + "}"))
+                                + "\"personajeId\":" + p.getIdPersonaje() + ","
+                                + "\"tipoEscena\":\"CASUAL\",\"ritmo\":\"LENTO\",\"formato\":\"TEXTO\","
+                                + "\"busco\":\"<b>Compañero</b>\",\"disponibilidad\":\"Noches\",\"zonaHoraria\":\"UTC+1\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.activo").value(false))
                 .andExpect(jsonPath("$.contenido", containsString("<p>Buscando grupo</p>")))
                 .andExpect(jsonPath("$.contenido", not(containsString("<script"))))
+                .andExpect(jsonPath("$.tipoEscena").value("CASUAL"))
+                .andExpect(jsonPath("$.ritmo").value("LENTO"))
+                .andExpect(jsonPath("$.formato").value("TEXTO"))
+                .andExpect(jsonPath("$.busco").value("Compañero"))
+                .andExpect(jsonPath("$.disponibilidad").value("Noches"))
+                .andExpect(jsonPath("$.zonaHoraria").value("UTC+1"))
                 .andExpect(jsonPath("$.personajeId").value(p.getIdPersonaje()))
                 .andExpect(jsonPath("$.usuarioId").value(owner.getUserId()))
                 .andExpect(jsonPath("$.categorias[0].idCategoria").value(categoria.getIdCategoria()))
@@ -419,6 +431,66 @@ class AnuncioIntegracionTest {
     }
 
     @Test
+    void guardarToggleYListarGuardados_funcionaYEsPrivado() throws Exception {
+        Usuario owner = crearUsuario("owner", RolUsuario.USER);
+        Usuario lector = crearUsuario("lector", RolUsuario.USER);
+        PerfilPersonaje p = crearPersonaje(owner, "Kael", EstadoPersonaje.ACTIVO,
+                "masculino", "Elfo", "Mago", 25);
+        Anuncio anuncio = crearAnuncio(p, "Uno", true);
+        String bearer = "Bearer " + token(lector);
+
+        mockMvc.perform(post("/anuncios/" + anuncio.getIdAnuncio() + "/guardar")
+                        .header("Authorization", bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.guardado").value(true))
+                .andExpect(jsonPath("$.anuncioId").value(anuncio.getIdAnuncio()));
+
+        mockMvc.perform(get("/anuncios").param("soloOnline", "false").header("Authorization", bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.anuncios[0].guardado").value(true));
+
+        mockMvc.perform(get("/anuncios/guardados").header("Authorization", bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].idAnuncio").value(anuncio.getIdAnuncio()));
+
+        mockMvc.perform(post("/anuncios/" + anuncio.getIdAnuncio() + "/guardar")
+                        .header("Authorization", bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.guardado").value(false));
+
+        mockMvc.perform(get("/anuncios/guardados").header("Authorization", bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
+    void filtrosNuevos_tipoEscenaRitmoFormato() throws Exception {
+        Usuario owner = crearUsuario("owner", RolUsuario.USER);
+        Usuario lector = crearUsuario("lector", RolUsuario.USER);
+        PerfilPersonaje p = crearPersonaje(owner, "Kael", EstadoPersonaje.ACTIVO,
+                "masculino", "Elfo", "Mago", 25);
+        Categoria cat = crearCategoria("Fantasía");
+        Anuncio a1 = crearAnuncio(p, "A1", true, cat);
+        a1.setTipoEscena(com.playrole.enums.TipoEscenaAnuncio.CASUAL);
+        a1.setRitmo(com.playrole.enums.RitmoAnuncio.LENTO);
+        a1.setFormato(com.playrole.enums.FormatoAnuncio.TEXTO);
+        anuncioRepo.save(a1);
+        Anuncio a2 = crearAnuncio(p, "A2", true, cat);
+        a2.setTipoEscena(com.playrole.enums.TipoEscenaAnuncio.CAMPANA);
+        a2.setRitmo(com.playrole.enums.RitmoAnuncio.RAPIDO);
+        a2.setFormato(com.playrole.enums.FormatoAnuncio.VOZ);
+        anuncioRepo.save(a2);
+
+        mockMvc.perform(get("/anuncios").param("soloOnline", "false")
+                        .param("tipoEscena", "CASUAL").param("ritmo", "LENTO").param("formato", "TEXTO")
+                        .header("Authorization", "Bearer " + token(lector)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.anuncios", hasSize(1)))
+                .andExpect(jsonPath("$.anuncios[0].idAnuncio").value(a1.getIdAnuncio()));
+    }
+
+    @Test
     void listar_conMasCandidatosQueElTamaño_devuelveHayMas() throws Exception {
         Usuario owner = crearUsuario("owner", RolUsuario.USER);
         Usuario lector = crearUsuario("lector", RolUsuario.USER);
@@ -545,7 +617,10 @@ class AnuncioIntegracionTest {
         PerfilPersonaje p = crearPersonaje(owner, "Kael", EstadoPersonaje.ACTIVO,
                 "masculino", "Elfo", "Mago", 25);
         Categoria categoria = crearCategoria("Fantasía");
-        crearAnuncio(p, "Uno", true, categoria);
+        Anuncio anuncio = crearAnuncio(p, "Uno", true, categoria);
+        Usuario lector = crearUsuario("lector2", RolUsuario.USER);
+        mockMvc.perform(post("/anuncios/" + anuncio.getIdAnuncio() + "/guardar")
+                .header("Authorization", "Bearer " + token(lector))).andExpect(status().isOk());
 
         mockMvc.perform(delete("/personajes/" + p.getIdPersonaje())
                         .header("Authorization", "Bearer " + token(owner)))
@@ -553,6 +628,7 @@ class AnuncioIntegracionTest {
 
         assertEquals(0, anuncioRepo.count());
         assertEquals(0, anuncioCategoriaRepo.count());
+        assertEquals(0, anuncioGuardadoRepo.count());
     }
 
     @Test
@@ -561,7 +637,10 @@ class AnuncioIntegracionTest {
         PerfilPersonaje p = crearPersonaje(owner, "Kael", EstadoPersonaje.ACTIVO,
                 "masculino", "Elfo", "Mago", 25);
         Categoria categoria = crearCategoria("Fantasía");
-        crearAnuncio(p, "Uno", true, categoria);
+        Anuncio anuncio = crearAnuncio(p, "Uno", true, categoria);
+        Usuario lector = crearUsuario("lector3", RolUsuario.USER);
+        mockMvc.perform(post("/anuncios/" + anuncio.getIdAnuncio() + "/guardar")
+                .header("Authorization", "Bearer " + token(lector))).andExpect(status().isOk());
 
         mockMvc.perform(delete("/usuarios/" + owner.getUserId())
                         .header("Authorization", "Bearer " + token(owner))
@@ -571,6 +650,7 @@ class AnuncioIntegracionTest {
 
         assertEquals(0, anuncioRepo.count());
         assertEquals(0, anuncioCategoriaRepo.count());
-        assertEquals(0, usuarioRepo.count());
+        assertEquals(0, anuncioGuardadoRepo.count());
+        assertEquals(1, usuarioRepo.count()); // queda el lector que guardó el anuncio
     }
 }

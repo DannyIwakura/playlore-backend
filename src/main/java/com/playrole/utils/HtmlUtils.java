@@ -33,6 +33,26 @@ public class HtmlUtils {
         html = convertRgbToHex(html);
         return POLICY.sanitize(html);
     }
+
+    /**
+     * Convierte contenido potencialmente HTML a texto plano, colapsando espacios.
+     * Útil para campos cortos (p. ej. "busco", "disponibilidad") donde no se permite marcado.
+     */
+    public static String toPlainText(String html) {
+        String sanitized = sanitize(html);
+        if (sanitized == null) return null;
+        String text = sanitized
+                .replaceAll("(?i)<br\\s*/?>", " ")
+                .replaceAll("(?i)</p>", " ")
+                .replaceAll("<[^>]+>", " ")
+                .replace("&nbsp;", " ")
+                .replace("&amp;", "&")
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replace("&quot;", "\"")
+                .replace("&#39;", "'");
+        return text.replaceAll("\\s+", " ").trim();
+    }
     
     private static String convertRgbToHex(String html) {
     	//en el front usare rgb() para colorear el texto

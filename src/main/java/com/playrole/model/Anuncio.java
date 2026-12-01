@@ -6,9 +6,15 @@ import java.util.List;
 
 import org.hibernate.annotations.BatchSize;
 
+import com.playrole.enums.FormatoAnuncio;
+import com.playrole.enums.RitmoAnuncio;
+import com.playrole.enums.TipoEscenaAnuncio;
+
 import jakarta.persistence.Basic;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -51,6 +57,27 @@ public class Anuncio implements Serializable {
     @Column(name = "fecha_modificacion")
     @Temporal(TemporalType.TIMESTAMP)
     private Date fechaModificacion;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "tipo_escena", length = 20)
+    private TipoEscenaAnuncio tipoEscena;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "ritmo", length = 20)
+    private RitmoAnuncio ritmo;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "formato", length = 20)
+    private FormatoAnuncio formato;
+
+    @Column(name = "busco", length = 280)
+    private String busco;
+
+    @Column(name = "disponibilidad", length = 280)
+    private String disponibilidad;
+
+    @Column(name = "zona_horaria", length = 60)
+    private String zonaHoraria;
 
     // EAGER deliberado: los listados necesitan los datos del personaje y así
     // evitamos una consulta por anuncio. El usuario se resuelve en lote en el service.
@@ -107,6 +134,54 @@ public class Anuncio implements Serializable {
 
     public void setFechaModificacion(Date fechaModificacion) {
         this.fechaModificacion = fechaModificacion;
+    }
+
+    public TipoEscenaAnuncio getTipoEscena() {
+        return tipoEscena;
+    }
+
+    public void setTipoEscena(TipoEscenaAnuncio tipoEscena) {
+        this.tipoEscena = tipoEscena;
+    }
+
+    public RitmoAnuncio getRitmo() {
+        return ritmo;
+    }
+
+    public void setRitmo(RitmoAnuncio ritmo) {
+        this.ritmo = ritmo;
+    }
+
+    public FormatoAnuncio getFormato() {
+        return formato;
+    }
+
+    public void setFormato(FormatoAnuncio formato) {
+        this.formato = formato;
+    }
+
+    public String getBusco() {
+        return busco;
+    }
+
+    public void setBusco(String busco) {
+        this.busco = busco;
+    }
+
+    public String getDisponibilidad() {
+        return disponibilidad;
+    }
+
+    public void setDisponibilidad(String disponibilidad) {
+        this.disponibilidad = disponibilidad;
+    }
+
+    public String getZonaHoraria() {
+        return zonaHoraria;
+    }
+
+    public void setZonaHoraria(String zonaHoraria) {
+        this.zonaHoraria = zonaHoraria;
     }
 
     public PerfilPersonaje getPersonaje() {

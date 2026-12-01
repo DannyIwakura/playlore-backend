@@ -4,6 +4,9 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
+import com.playrole.enums.FormatoAnuncio;
+import com.playrole.enums.RitmoAnuncio;
+import com.playrole.enums.TipoEscenaAnuncio;
 import com.playrole.model.Anuncio;
 import com.playrole.model.PerfilPersonaje;
 
@@ -23,6 +26,13 @@ public class AnuncioDTO {
     private Integer edadPersonaje;
     private boolean online;
     private Integer usuarioId;
+    private TipoEscenaAnuncio tipoEscena;
+    private RitmoAnuncio ritmo;
+    private FormatoAnuncio formato;
+    private String busco;
+    private String disponibilidad;
+    private String zonaHoraria;
+    private boolean guardado;
     private List<AnuncioCategoriaDTO> categorias = new ArrayList<>();
 
     public Integer getIdAnuncio() {
@@ -129,6 +139,62 @@ public class AnuncioDTO {
         this.usuarioId = usuarioId;
     }
 
+    public TipoEscenaAnuncio getTipoEscena() {
+        return tipoEscena;
+    }
+
+    public void setTipoEscena(TipoEscenaAnuncio tipoEscena) {
+        this.tipoEscena = tipoEscena;
+    }
+
+    public RitmoAnuncio getRitmo() {
+        return ritmo;
+    }
+
+    public void setRitmo(RitmoAnuncio ritmo) {
+        this.ritmo = ritmo;
+    }
+
+    public FormatoAnuncio getFormato() {
+        return formato;
+    }
+
+    public void setFormato(FormatoAnuncio formato) {
+        this.formato = formato;
+    }
+
+    public String getBusco() {
+        return busco;
+    }
+
+    public void setBusco(String busco) {
+        this.busco = busco;
+    }
+
+    public String getDisponibilidad() {
+        return disponibilidad;
+    }
+
+    public void setDisponibilidad(String disponibilidad) {
+        this.disponibilidad = disponibilidad;
+    }
+
+    public String getZonaHoraria() {
+        return zonaHoraria;
+    }
+
+    public void setZonaHoraria(String zonaHoraria) {
+        this.zonaHoraria = zonaHoraria;
+    }
+
+    public boolean isGuardado() {
+        return guardado;
+    }
+
+    public void setGuardado(boolean guardado) {
+        this.guardado = guardado;
+    }
+
     public List<AnuncioCategoriaDTO> getCategorias() {
         return categorias;
     }
@@ -143,6 +209,12 @@ public class AnuncioDTO {
         dto.setContenido(anuncio.getContenido());
         dto.setActivo(anuncio.isActivo());
         dto.setFechaCreacion(anuncio.getFechaCreacion());
+        dto.setTipoEscena(anuncio.getTipoEscena());
+        dto.setRitmo(anuncio.getRitmo());
+        dto.setFormato(anuncio.getFormato());
+        dto.setBusco(anuncio.getBusco());
+        dto.setDisponibilidad(anuncio.getDisponibilidad());
+        dto.setZonaHoraria(anuncio.getZonaHoraria());
 
         PerfilPersonaje personaje = anuncio.getPersonaje();
         if (personaje != null) {

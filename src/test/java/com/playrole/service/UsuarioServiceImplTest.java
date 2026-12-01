@@ -34,6 +34,7 @@ import com.playrole.enums.RolUsuario;
 import com.playrole.exception.AccessDeniedException;
 import com.playrole.exception.BadRequestException;
 import com.playrole.model.Usuario;
+import com.playrole.repository.AnuncioGuardadoRepository;
 import com.playrole.repository.BaneoGlobalRepository;
 import com.playrole.repository.DenunciaRepository;
 import com.playrole.repository.PerfilPersonajeRepositoryInterface;
@@ -72,6 +73,7 @@ class UsuarioServiceImplTest {
         ReflectionTestUtils.setField(service, "sesionRepositorio", mock(SesionPersonajeRepository.class));
         ReflectionTestUtils.setField(service, "solicitudRepositorio", mock(SolicitudAmistadRespositoryInterface.class));
         ReflectionTestUtils.setField(service, "entityManager", mock(EntityManager.class));
+        ReflectionTestUtils.setField(service, "anuncioGuardadoRepositorio", mock(AnuncioGuardadoRepository.class));
         ReflectionTestUtils.setField(service, "imageProcessingService", new ImageProcessingService());
     }
 

@@ -19,6 +19,10 @@ import com.playrole.dto.AnuncioDTO;
 import com.playrole.dto.AnunciosRespuestaDTO;
 import com.playrole.dto.CambiarActivoDTO;
 import com.playrole.dto.CrearAnuncioDTO;
+import com.playrole.dto.GuardadoRespuestaDTO;
+import com.playrole.enums.FormatoAnuncio;
+import com.playrole.enums.RitmoAnuncio;
+import com.playrole.enums.TipoEscenaAnuncio;
 import com.playrole.service.AnuncioService;
 import com.playrole.utils.AuthUtils;
 
@@ -47,12 +51,16 @@ public class AnuncioController {
             @RequestParam(defaultValue = "true") boolean soloOnline,
             @RequestParam(required = false) List<Integer> excluirIds,
             @RequestParam(defaultValue = "9") int size,
+            @RequestParam(required = false) TipoEscenaAnuncio tipoEscena,
+            @RequestParam(required = false) RitmoAnuncio ritmo,
+            @RequestParam(required = false) FormatoAnuncio formato,
             Authentication authentication) {
         // El listado público excluye los anuncios de la propia cuenta (tanto con
         // JWT de usuario como con sesión de personaje).
         return anuncioService.listar(AuthUtils.obtenerUserId(authentication),
                 nombre, genero, raza, clase, edadMin, edadMax,
-                categoriaIds, soloOnline, excluirIds, size);
+                categoriaIds, soloOnline, excluirIds, size,
+                tipoEscena, ritmo, formato);
     }
 
     @GetMapping("/mios")
@@ -63,6 +71,16 @@ public class AnuncioController {
     @GetMapping("/personaje/{id}")
     public List<AnuncioDTO> porPersonaje(@PathVariable Integer id) {
         return anuncioService.porPersonaje(id);
+    }
+
+    @GetMapping("/guardados")
+    public List<AnuncioDTO> misGuardados(Authentication authentication) {
+        return anuncioService.misGuardados(AuthUtils.obtenerUserId(authentication));
+    }
+
+    @PostMapping("/{id}/guardar")
+    public GuardadoRespuestaDTO toggleGuardado(@PathVariable Integer id, Authentication authentication) {
+        return anuncioService.toggleGuardado(id, AuthUtils.obtenerUserId(authentication));
     }
 
     @PostMapping

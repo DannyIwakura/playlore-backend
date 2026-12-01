@@ -23,14 +23,21 @@ import com.playrole.dto.AnuncioDTO;
 import com.playrole.dto.AnunciosRespuestaDTO;
 import com.playrole.dto.CambiarActivoDTO;
 import com.playrole.dto.CrearAnuncioDTO;
+import com.playrole.dto.GuardadoRespuestaDTO;
+import com.playrole.enums.FormatoAnuncio;
+import com.playrole.enums.RitmoAnuncio;
+import com.playrole.enums.TipoEscenaAnuncio;
 import com.playrole.exception.AccessDeniedException;
 import com.playrole.exception.BadRequestException;
 import com.playrole.exception.ResourceNotFoundException;
 import com.playrole.model.Anuncio;
 import com.playrole.model.AnuncioCategoria;
+import com.playrole.model.AnuncioGuardado;
 import com.playrole.model.Categoria;
 import com.playrole.model.PerfilPersonaje;
+import com.playrole.model.Usuario;
 import com.playrole.repository.AnuncioCategoriaRepository;
+import com.playrole.repository.AnuncioGuardadoRepository;
 import com.playrole.repository.AnuncioRepository;
 import com.playrole.repository.CategoríaRepositoryInterface;
 import com.playrole.repository.PerfilPersonajeRepositoryInterface;
@@ -46,20 +53,26 @@ public class AnuncioServiceImpl implements AnuncioService {
     static final int LOTE_MAXIMO = 20;
     static final int MAX_EXCLUIDOS = 100;
     private static final int MAX_CONTENIDO = 10_000;
+    private static final int MAX_BUSCO = 280;
+    private static final int MAX_DISPONIBILIDAD = 280;
+    private static final int MAX_ZONA_HORARIA = 60;
 
     private final AnuncioRepository anuncioRepository;
     private final AnuncioCategoriaRepository anuncioCategoriaRepository;
+    private final AnuncioGuardadoRepository anuncioGuardadoRepository;
     private final PerfilPersonajeRepositoryInterface personajeRepository;
     private final CategoríaRepositoryInterface categoriaRepository;
     private final PresenceService presenceService;
 
     public AnuncioServiceImpl(AnuncioRepository anuncioRepository,
             AnuncioCategoriaRepository anuncioCategoriaRepository,
+            AnuncioGuardadoRepository anuncioGuardadoRepository,
             PerfilPersonajeRepositoryInterface personajeRepository,
             CategoríaRepositoryInterface categoriaRepository,
             PresenceService presenceService) {
         this.anuncioRepository = anuncioRepository;
         this.anuncioCategoriaRepository = anuncioCategoriaRepository;
+        this.anuncioGuardadoRepository = anuncioGuardadoRepository;
         this.personajeRepository = personajeRepository;
         this.categoriaRepository = categoriaRepository;
         this.presenceService = presenceService;
@@ -76,6 +89,8 @@ public class AnuncioServiceImpl implements AnuncioService {
 
         Anuncio anuncio = new Anuncio();
         anuncio.setContenido(contenido);
+        aplicarCamposBusqueda(anuncio, dto.getTipoEscena(), dto.getRitmo(), dto.getFormato(),
+                dto.getBusco(), dto.getDisponibilidad(), dto.getZonaHoraria());
         anuncio.setActivo(false); // todo anuncio nace inactivo
         anuncio.setPersonaje(personaje);
         anuncio.setFechaCreacion(new Date());
@@ -98,6 +113,8 @@ public class AnuncioServiceImpl implements AnuncioService {
         anuncioCategoriaRepository.deleteByAnuncioId(idAnuncio);
         List<AnuncioCategoria> relaciones = guardarCategorias(anuncio, categorias);
         anuncio.setContenido(contenido);
+        aplicarCamposBusqueda(anuncio, dto.getTipoEscena(), dto.getRitmo(), dto.getFormato(),
+                dto.getBusco(), dto.getDisponibilidad(), dto.getZonaHoraria());
         anuncio.setFechaModificacion(new Date());
 
         Anuncio actualizado = anuncioRepository.save(anuncio);
@@ -142,6 +159,7 @@ public class AnuncioServiceImpl implements AnuncioService {
         Anuncio anuncio = obtenerAnuncio(idAnuncio);
         verificarPropiedad(anuncio.getPersonaje(), authentication);
 
+        anuncioGuardadoRepository.deleteByAnuncioId(idAnuncio);
         anuncioCategoriaRepository.deleteByAnuncioId(idAnuncio);
         anuncioRepository.delete(anuncio);
     }
@@ -151,12 +169,13 @@ public class AnuncioServiceImpl implements AnuncioService {
     public AnunciosRespuestaDTO listar(Integer usuarioId, String nombre, String genero,
             String raza, String clase, Integer edadMin, Integer edadMax,
             List<Integer> categoriaIds, boolean soloOnline,
-            List<Integer> excluirIds, int size) {
+            List<Integer> excluirIds, int size,
+            TipoEscenaAnuncio tipoEscena, RitmoAnuncio ritmo, FormatoAnuncio formato) {
 
         List<Integer> excluidos = limitar(excluirIds, MAX_EXCLUIDOS);
         Specification<Anuncio> spec = AnuncioSpec.filtrar(
                 usuarioId, nombre, genero, raza, clase, edadMin, edadMax,
-                categoriaIds, excluidos);
+                categoriaIds, excluidos, tipoEscena, ritmo, formato);
         List<Anuncio> candidatos = new ArrayList<>(anuncioRepository.findAll(spec));
 
         // La presencia se resuelve siempre en un solo lote: aunque el filtro
@@ -176,14 +195,14 @@ public class AnuncioServiceImpl implements AnuncioService {
         boolean hayMas = filtrados.size() > tamanio;
         List<Anuncio> lote = filtrados.subList(0, Math.min(tamanio, filtrados.size()));
 
-        return new AnunciosRespuestaDTO(aDTOs(lote, presencia), hayMas);
+        return new AnunciosRespuestaDTO(aDTOs(lote, presencia, usuarioId), hayMas);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<AnuncioDTO> misAnuncios(Integer usuarioId) {
         List<Anuncio> anuncios = anuncioRepository.findByUsuarioId(usuarioId);
-        return aDTOs(anuncios, presenciaDe(anuncios));
+        return aDTOs(anuncios, presenciaDe(anuncios), usuarioId);
     }
 
     @Override
@@ -192,7 +211,45 @@ public class AnuncioServiceImpl implements AnuncioService {
         List<Anuncio> activos = anuncioRepository.findByPersonajeId(idPersonaje).stream()
                 .filter(Anuncio::isActivo)
                 .collect(Collectors.toList());
-        return aDTOs(activos, presenciaDe(activos));
+        return aDTOs(activos, presenciaDe(activos), null);
+    }
+
+    @Override
+    @Transactional
+    public GuardadoRespuestaDTO toggleGuardado(Integer idAnuncio, Integer usuarioId) {
+        Anuncio anuncio = obtenerAnuncio(idAnuncio);
+        if (!anuncio.isActivo()) {
+            throw new BadRequestException("Solo se pueden guardar anuncios activos");
+        }
+        var existente = anuncioGuardadoRepository
+                .findByUsuarioUserIdAndAnuncioIdAnuncio(usuarioId, idAnuncio);
+        boolean guardado;
+        if (existente.isPresent()) {
+            anuncioGuardadoRepository.delete(existente.get());
+            guardado = false;
+        } else {
+            Usuario usuario = new Usuario(usuarioId);
+            AnuncioGuardado nuevo = new AnuncioGuardado();
+            nuevo.setUsuario(usuario);
+            nuevo.setAnuncio(anuncio);
+            nuevo.setFechaGuardado(new Date());
+            anuncioGuardadoRepository.save(nuevo);
+            guardado = true;
+        }
+        long total = guardado
+                ? conteoGuardados(List.of(idAnuncio)).getOrDefault(idAnuncio, 1L)
+                : conteoGuardados(List.of(idAnuncio)).getOrDefault(idAnuncio, 0L);
+        return new GuardadoRespuestaDTO(idAnuncio, guardado, total);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AnuncioDTO> misGuardados(Integer usuarioId) {
+        List<AnuncioGuardado> guardados = anuncioGuardadoRepository.findByUsuarioIdWithAnuncio(usuarioId);
+        List<Anuncio> anuncios = guardados.stream().map(AnuncioGuardado::getAnuncio).collect(Collectors.toList());
+        List<AnuncioDTO> dtos = aDTOs(anuncios, presenciaDe(anuncios), usuarioId);
+        dtos.forEach(d -> d.setGuardado(true));
+        return dtos;
     }
 
     @Override
@@ -247,6 +304,27 @@ public class AnuncioServiceImpl implements AnuncioService {
             throw new BadRequestException("El contenido del anuncio no es válido");
         }
         return sanitizado;
+    }
+
+    private void aplicarCamposBusqueda(Anuncio anuncio, TipoEscenaAnuncio tipoEscena,
+            RitmoAnuncio ritmo, FormatoAnuncio formato,
+            String busco, String disponibilidad, String zonaHoraria) {
+        anuncio.setTipoEscena(tipoEscena);
+        anuncio.setRitmo(ritmo);
+        anuncio.setFormato(formato);
+        anuncio.setBusco(validarTextoCorto(busco, MAX_BUSCO, "El campo 'busco'", true));
+        anuncio.setDisponibilidad(validarTextoCorto(disponibilidad, MAX_DISPONIBILIDAD, "La disponibilidad", false));
+        anuncio.setZonaHoraria(validarTextoCorto(zonaHoraria, MAX_ZONA_HORARIA, "La zona horaria", false));
+    }
+
+    private String validarTextoCorto(String valor, int max, String etiqueta, boolean plano) {
+        if (valor == null) return null;
+        String limpio = plano ? HtmlUtils.toPlainText(valor) : valor.replaceAll("\\s+", " ").trim();
+        if (limpio == null || limpio.isBlank()) return null;
+        if (limpio.length() > max) {
+            throw new BadRequestException(etiqueta + " no puede superar " + max + " caracteres");
+        }
+        return limpio;
     }
 
     /**
@@ -318,7 +396,7 @@ public class AnuncioServiceImpl implements AnuncioService {
      * Enriquecimiento en lote: usuario y categorías se resuelven con una consulta
      * cada uno, nunca una por anuncio.
      */
-    private List<AnuncioDTO> aDTOs(List<Anuncio> anuncios, Map<Integer, Boolean> presencia) {
+    private List<AnuncioDTO> aDTOs(List<Anuncio> anuncios, Map<Integer, Boolean> presencia, Integer usuarioActualId) {
         if (anuncios.isEmpty()) {
             return List.of();
         }
@@ -334,14 +412,24 @@ public class AnuncioServiceImpl implements AnuncioService {
                 .collect(Collectors.groupingBy(
                         ac -> ac.getAnuncio().getIdAnuncio(),
                         Collectors.mapping(AnuncioCategoriaDTO::fromEntity, Collectors.toList())));
+        Set<Integer> guardados = usuarioActualId == null ? Set.of()
+                : new java.util.HashSet<>(anuncioGuardadoRepository.findAnuncioIdsGuardados(usuarioActualId, ids));
 
         return anuncios.stream().map(anuncio -> {
             AnuncioDTO dto = AnuncioDTO.fromEntity(anuncio);
             dto.setUsuarioId(usuarioIds.getOrDefault(anuncio.getIdAnuncio(), dto.getUsuarioId()));
             dto.setCategorias(categorias.getOrDefault(anuncio.getIdAnuncio(), List.of()));
             dto.setOnline(Boolean.TRUE.equals(presencia.get(dto.getPersonajeId())));
+            dto.setGuardado(guardados.contains(anuncio.getIdAnuncio()));
             return dto;
         }).collect(Collectors.toList());
+    }
+
+    private Map<Integer, Long> conteoGuardados(List<Integer> anuncioIds) {
+        if (anuncioIds == null || anuncioIds.isEmpty()) return Map.of();
+        return anuncioGuardadoRepository.countByAnuncioIds(anuncioIds).stream()
+                .collect(Collectors.toMap(AnuncioGuardadoRepository.ConteoGuardados::getAnuncioId,
+                        AnuncioGuardadoRepository.ConteoGuardados::getTotal));
     }
 
     private static List<Integer> limitar(List<Integer> ids, int maximo) {
