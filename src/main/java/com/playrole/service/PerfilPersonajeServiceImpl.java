@@ -28,6 +28,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.playrole.dto.PerfilPersonajeAdminDTO;
 import com.playrole.dto.PerfilPersonajeDTO;
+import com.playrole.enums.EstadoRpPersonaje;
 import com.playrole.exception.InvalidImageException;
 import com.playrole.exception.InvalidImageTypeException;
 import com.playrole.model.PerfilPersonaje;
@@ -95,11 +96,11 @@ public class PerfilPersonajeServiceImpl implements IPerfilPersonajeService {
     public Page<PerfilPersonajeDTO> buscarPersonajes(
             String nombre, String genero, String raza, String clase,
             Integer edadMin, Integer edadMax, Integer categoriaId,
-            int page, int size) {
+            int page, int size, EstadoRpPersonaje estadoRp, boolean soloBuscandoRol) {
 
         Pageable pageable = PageRequest.of(page, size);
         Specification<PerfilPersonaje> spec = PerfilPersonajeSpec.filtrar(
-            nombre, genero, raza, clase, edadMin, edadMax, categoriaId);
+            nombre, genero, raza, clase, edadMin, edadMax, categoriaId, estadoRp, soloBuscandoRol);
         
         return perfilPersonajeRepository.findAll(spec, pageable)
                 .map(PerfilPersonajeDTO::fromEntity);
@@ -170,7 +171,12 @@ public class PerfilPersonajeServiceImpl implements IPerfilPersonajeService {
         if (dto.getTrasfondo() != null) existente.setTrasfondo(dto.getTrasfondo());
         if (dto.getRaza() != null) existente.setRaza(dto.getRaza());
         if (dto.getClase() != null) existente.setClase(dto.getClase());
-        
+        if (dto.getEstadoRp() != null) existente.setEstadoRp(dto.getEstadoRp());
+        if (dto.getMensajeEstadoRp() != null) {
+            String mensaje = HtmlUtils.toPlainText(dto.getMensajeEstadoRp());
+            existente.setMensajeEstadoRp(mensaje == null || mensaje.isBlank() ? null : mensaje);
+        }
+
         if (avatarFile != null && !avatarFile.isEmpty()) {
             String anterior = existente.getAvatar();
             ProcessedImage processed = imageProcessingService.process(avatarFile, ImageVariant.CHARACTER_AVATAR, "avatarFile");

@@ -22,6 +22,7 @@ import com.playrole.dto.ContactarAnuncioDTO;
 import com.playrole.dto.ContactoAnuncioRespuestaDTO;
 import com.playrole.dto.CrearAnuncioDTO;
 import com.playrole.dto.GuardadoRespuestaDTO;
+import com.playrole.enums.EstadoRpPersonaje;
 import com.playrole.enums.FormatoAnuncio;
 import com.playrole.enums.RitmoAnuncio;
 import com.playrole.enums.TipoEscenaAnuncio;
@@ -56,13 +57,15 @@ public class AnuncioController {
             @RequestParam(required = false) TipoEscenaAnuncio tipoEscena,
             @RequestParam(required = false) RitmoAnuncio ritmo,
             @RequestParam(required = false) FormatoAnuncio formato,
+            @RequestParam(required = false) EstadoRpPersonaje estadoRp,
+            @RequestParam(defaultValue = "false") boolean soloBuscandoRol,
             Authentication authentication) {
         // El listado público excluye los anuncios de la propia cuenta (tanto con
         // JWT de usuario como con sesión de personaje).
         return anuncioService.listar(AuthUtils.obtenerUserId(authentication),
                 nombre, genero, raza, clase, edadMin, edadMax,
                 categoriaIds, soloOnline, excluirIds, size,
-                tipoEscena, ritmo, formato);
+                tipoEscena, ritmo, formato, estadoRp, soloBuscandoRol);
     }
 
     @GetMapping("/mios")

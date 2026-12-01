@@ -5,6 +5,7 @@ import java.util.Date;
 import org.hibernate.validator.constraints.URL;
 
 import com.playrole.enums.EstadoPersonaje;
+import com.playrole.enums.EstadoRpPersonaje;
 import com.playrole.model.PerfilPersonaje;
 import com.playrole.model.Usuario;
 
@@ -31,6 +32,9 @@ public class PerfilPersonajeDTO {
 	@Size(max = 50, message = "La clase no puede superar 50 caracteres")
     private String clase;
 	private EstadoPersonaje estadoPersonaje;
+    private EstadoRpPersonaje estadoRp;
+    @Size(max = 140, message = "El mensaje de estado RP no puede superar 140 caracteres")
+    private String mensajeEstadoRp;
     private Date fechaCreacion;
     private Date fechaModificacion;
     private Integer userId;
@@ -53,6 +57,10 @@ public class PerfilPersonajeDTO {
     public void setClase(String clase) { this.clase = clase; }
     public EstadoPersonaje getEstadoPersonaje() { return estadoPersonaje; }
     public void setEstadoPersonaje(EstadoPersonaje estadoPersonaje) { this.estadoPersonaje = estadoPersonaje; }
+    public EstadoRpPersonaje getEstadoRp() { return estadoRp; }
+    public void setEstadoRp(EstadoRpPersonaje estadoRp) { this.estadoRp = estadoRp; }
+    public String getMensajeEstadoRp() { return mensajeEstadoRp; }
+    public void setMensajeEstadoRp(String mensajeEstadoRp) { this.mensajeEstadoRp = mensajeEstadoRp; }
     public Date getFechaCreacion() { return fechaCreacion; }
     public void setFechaCreacion(Date fechaCreacion) { this.fechaCreacion = fechaCreacion; }
     public Date getFechaModificacion() { return fechaModificacion; }
@@ -74,6 +82,8 @@ public class PerfilPersonajeDTO {
         dto.setFechaModificacion(personaje.getFechaModificacion());
         dto.setUserId(personaje.getUserId() != null ? personaje.getUserId().getUserId() : null);
         dto.setEstadoPersonaje(personaje.getEstado());
+        dto.setEstadoRp(personaje.getEstadoRp());
+        dto.setMensajeEstadoRp(personaje.getMensajeEstadoRp());
         return dto;
     }
 
@@ -85,6 +95,8 @@ public class PerfilPersonajeDTO {
         personaje.setEdadPersonaje(this.edadPersonaje);
         personaje.setAvatar(this.avatar);
         personaje.setEstado(EstadoPersonaje.ACTIVO);
+        personaje.setEstadoRp(this.estadoRp != null ? this.estadoRp : EstadoRpPersonaje.DISPONIBLE);
+        personaje.setMensajeEstadoRp(this.mensajeEstadoRp);
         personaje.setTrasfondo(this.trasfondo);
         personaje.setRaza(this.raza);
         personaje.setClase(this.clase);

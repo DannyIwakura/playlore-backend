@@ -20,6 +20,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.playrole.dto.PerfilPersonajeAdminDTO;
 import com.playrole.dto.PerfilPersonajeDTO;
+import com.playrole.enums.EstadoRpPersonaje;
 import com.playrole.exception.AccessDeniedException;
 import com.playrole.service.IPerfilPersonajeService;
 import com.playrole.utils.AuthUtils;
@@ -59,9 +60,12 @@ public class PerfilPersonajeController {
             @RequestParam(required = false) Integer edadMax,
             @RequestParam(required = false) Integer categoriaId,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "9") int size) {
+            @RequestParam(defaultValue = "9") int size,
+            @RequestParam(required = false) EstadoRpPersonaje estadoRp,
+            @RequestParam(defaultValue = "false") boolean soloBuscandoRol) {
         return personajeService.buscarPersonajes(
-            nombre, genero, raza, clase, edadMin, edadMax, categoriaId, page, size);
+            nombre, genero, raza, clase, edadMin, edadMax, categoriaId, page, size,
+            estadoRp, soloBuscandoRol);
     }
 
     @GetMapping("/{id}")

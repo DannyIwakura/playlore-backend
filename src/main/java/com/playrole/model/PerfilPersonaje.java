@@ -5,6 +5,7 @@ import java.util.Date;
 import java.util.List;
 
 import com.playrole.enums.EstadoPersonaje;
+import com.playrole.enums.EstadoRpPersonaje;
 
 import jakarta.persistence.Basic;
 import jakarta.persistence.CascadeType;
@@ -51,6 +52,11 @@ public class PerfilPersonaje implements Serializable {
     @Enumerated(EnumType.STRING)
     @Column(name = "estado")
     private EstadoPersonaje estado;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "estado_rp", length = 30)
+    private EstadoRpPersonaje estadoRp = EstadoRpPersonaje.DISPONIBLE;
+    @Column(name = "mensaje_estado_rp", length = 140)
+    private String mensajeEstadoRp;
     @Column(name = "trasfondo", columnDefinition = "LONGTEXT")
     private String trasfondo;
     @Column(name = "raza")
@@ -128,6 +134,22 @@ public class PerfilPersonaje implements Serializable {
 
     public void setEstado(EstadoPersonaje estado) {
         this.estado = estado;
+    }
+
+    public EstadoRpPersonaje getEstadoRp() {
+        return estadoRp != null ? estadoRp : EstadoRpPersonaje.DISPONIBLE;
+    }
+
+    public void setEstadoRp(EstadoRpPersonaje estadoRp) {
+        this.estadoRp = estadoRp;
+    }
+
+    public String getMensajeEstadoRp() {
+        return mensajeEstadoRp;
+    }
+
+    public void setMensajeEstadoRp(String mensajeEstadoRp) {
+        this.mensajeEstadoRp = mensajeEstadoRp;
     }
 
     public String getTrasfondo() {
