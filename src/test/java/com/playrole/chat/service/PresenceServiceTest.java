@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -17,7 +18,13 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 
 import com.playrole.chat.dto.PresenceDTO;
 import com.playrole.chat.repository.MiembroCanalRepository;
+import com.playrole.dto.PerfilPersonajeDTO;
+import com.playrole.enums.EstadoRpPersonaje;
+import com.playrole.model.PerfilPersonaje;
 import com.playrole.repository.PerfilPersonajeRepositoryInterface;
+
+import java.util.List;
+import java.util.Optional;
 
 class PresenceServiceTest {
 
@@ -167,5 +174,61 @@ class PresenceServiceTest {
 
         assertTrue(resultado.get(1));
         assertFalse(resultado.get(2));
+    }
+
+    private PerfilPersonaje personajeConEstado(Integer id, EstadoRpPersonaje estado, String mensaje) {
+        PerfilPersonaje p = new PerfilPersonaje();
+        p.setIdPersonaje(id);
+        p.setNombre("P" + id);
+        p.setEstadoRp(estado);
+        p.setMensajeEstadoRp(mensaje);
+        return p;
+    }
+
+    @Test
+    void cambiarEstadoRp_persisteNormalizaYPublica() {
+        PerfilPersonaje personaje = personajeConEstado(1, EstadoRpPersonaje.DISPONIBLE, null);
+        when(personajeRepository.save(any(PerfilPersonaje.class))).thenAnswer(i -> i.getArgument(0));
+        when(personajeRepository.findById(1)).thenReturn(Optional.of(personaje));
+        service.onConnect(1, null, "s1");
+
+        PerfilPersonajeDTO dto = service.cambiarEstadoRp(personaje, EstadoRpPersonaje.BUSCANDO_ROL,
+                "  <b>Busco compañeros</b>  ");
+
+        assertEquals(EstadoRpPersonaje.BUSCANDO_ROL, dto.getEstadoRp());
+        assertEquals("Busco compañeros", dto.getMensajeEstadoRp());
+        assertEquals("Busco compañeros", personaje.getMensajeEstadoRp());
+        assertEquals(EstadoRpPersonaje.BUSCANDO_ROL, service.getEstadoRp(1));
+        verify(messagingTemplate).convertAndSend(eq("/topic/presencia"),
+                (Object) org.mockito.ArgumentMatchers.argThat(mensaje ->
+                        EstadoRpPersonaje.BUSCANDO_ROL.name()
+                                .equals(((PresenceDTO) mensaje).getEstadoRp())
+                                && "Busco compañeros".equals(((PresenceDTO) mensaje).getMensajeEstadoRp())));
+    }
+
+    @Test
+    void cambiarEstadoRp_mensajeVacio_seGuardaComoNull() {
+        PerfilPersonaje personaje = personajeConEstado(1, EstadoRpPersonaje.EN_ESCENA, "Antes");
+        when(personajeRepository.save(any(PerfilPersonaje.class))).thenAnswer(i -> i.getArgument(0));
+        when(personajeRepository.findById(1)).thenReturn(Optional.of(personaje));
+
+        service.cambiarEstadoRp(personaje, EstadoRpPersonaje.DISPONIBLE, "   ");
+
+        assertNull(personaje.getMensajeEstadoRp());
+        assertNull(service.getMensajeEstadoRp(1));
+    }
+
+    @Test
+    void cargarEstadosRp_hidrataEnUnaSolaConsulta() {
+        when(personajeRepository.findAllById(anyCollection())).thenReturn(List.of(
+                personajeConEstado(1, EstadoRpPersonaje.EN_ESCENA, "Escena"),
+                personajeConEstado(2, EstadoRpPersonaje.NO_MOLESTAR, null)));
+
+        service.cargarEstadosRp(List.of(1, 2));
+
+        assertEquals(EstadoRpPersonaje.EN_ESCENA, service.getEstadoRp(1));
+        assertEquals("Escena", service.getMensajeEstadoRp(1));
+        assertEquals(EstadoRpPersonaje.NO_MOLESTAR, service.getEstadoRp(2));
+        verify(personajeRepository).findAllById(anyCollection());
     }
 }

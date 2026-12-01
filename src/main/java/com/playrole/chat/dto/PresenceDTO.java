@@ -7,6 +7,8 @@ public class PresenceDTO {
     private String personajeAvatar;
     private boolean online;
     private String status;
+    private String estadoRp;
+    private String mensajeEstadoRp;
 
     public PresenceDTO() {}
 
@@ -29,4 +31,10 @@ public class PresenceDTO {
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+
+    public String getEstadoRp() { return estadoRp; }
+    public void setEstadoRp(String estadoRp) { this.estadoRp = estadoRp; }
+
+    public String getMensajeEstadoRp() { return mensajeEstadoRp; }
+    public void setMensajeEstadoRp(String mensajeEstadoRp) { this.mensajeEstadoRp = mensajeEstadoRp; }
 }

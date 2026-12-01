@@ -9,6 +9,7 @@ import java.util.Locale;
 import org.springframework.data.jpa.domain.Specification;
 
 import com.playrole.enums.EstadoPersonaje;
+import com.playrole.enums.EstadoRpPersonaje;
 import com.playrole.enums.FormatoAnuncio;
 import com.playrole.enums.RitmoAnuncio;
 import com.playrole.enums.TipoEscenaAnuncio;
@@ -38,7 +39,11 @@ public final class AnuncioSpec {
             Integer usuarioId, String nombre, String genero, String raza, String clase,
             Integer edadMin, Integer edadMax,
             Collection<Integer> categoriaIds, Collection<Integer> excluirIds,
-            TipoEscenaAnuncio tipoEscena, RitmoAnuncio ritmo, FormatoAnuncio formato) {
+            TipoEscenaAnuncio tipoEscena, RitmoAnuncio ritmo, FormatoAnuncio formato,
+            EstadoRpPersonaje estadoRp, boolean soloBuscandoRol) {
+
+        EstadoRpPersonaje estadoEfectivo = soloBuscandoRol
+                ? EstadoRpPersonaje.BUSCANDO_ROL : estadoRp;
 
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
@@ -89,6 +94,16 @@ public final class AnuncioSpec {
             // Personajes DESACTIVADOS nunca se muestran (estado null se tolera en datos antiguos).
             Path<EstadoPersonaje> estado = personaje.get("estado");
             predicates.add(cb.or(cb.isNull(estado), cb.notEqual(estado, EstadoPersonaje.DESACTIVADO)));
+
+            if (estadoEfectivo != null) {
+                Path<EstadoRpPersonaje> estadoRpPath = personaje.get("estadoRp");
+                if (estadoEfectivo == EstadoRpPersonaje.DISPONIBLE) {
+                    predicates.add(cb.or(cb.isNull(estadoRpPath),
+                            cb.equal(estadoRpPath, estadoEfectivo)));
+                } else {
+                    predicates.add(cb.equal(estadoRpPath, estadoEfectivo));
+                }
+            }
 
             // Sin baneo global activo: de cuenta (usuario) o del propio personaje.
             predicates.add(cb.not(cb.exists(subconsultaBaneo(query, cb, personaje, true))));

@@ -1,11 +1,14 @@
 package com.playrole.chat.controller;
 
 import com.playrole.chat.service.PresenceService;
+import com.playrole.dto.ActualizarEstadoRpDTO;
+import com.playrole.dto.PerfilPersonajeDTO;
 import com.playrole.exception.AccessDeniedException;
 import com.playrole.exception.ResourceNotFoundException;
 import com.playrole.model.PerfilPersonaje;
 import com.playrole.repository.PerfilPersonajeRepositoryInterface;
 import com.playrole.utils.AuthUtils;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -42,12 +45,27 @@ public class PresenceController {
         return ResponseEntity.ok().build();
     }
 
-    private void comprobarPropiedadPersonaje(Integer id, Authentication authentication) {
-        Integer userId = AuthUtils.obtenerUserId(authentication);
+    /** F13: estado RP persistido (buscando rol, en escena, no molestar...). */
+    @PutMapping("/{id}/estado-rp")
+    public PerfilPersonajeDTO actualizarEstadoRp(@PathVariable Integer id,
+                                                 @Valid @RequestBody ActualizarEstadoRpDTO dto,
+                                                 Authentication authentication) {
         PerfilPersonaje personaje = personajeRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Personaje no encontrado"));
+        comprobarPropiedad(personaje, authentication, "cambiar el estado RP");
+        return presenceService.cambiarEstadoRp(personaje, dto.getEstadoRp(), dto.getMensajeEstadoRp());
+    }
+
+    private void comprobarPropiedadPersonaje(Integer id, Authentication authentication) {
+        PerfilPersonaje personaje = personajeRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Personaje no encontrado"));
+        comprobarPropiedad(personaje, authentication, "cambiar el estado");
+    }
+
+    private void comprobarPropiedad(PerfilPersonaje personaje, Authentication authentication, String accion) {
+        Integer userId = AuthUtils.obtenerUserId(authentication);
         if (!personaje.getUserId().getUserId().equals(userId) && !AuthUtils.esModerador(authentication)) {
-            throw new AccessDeniedException("No puedes cambiar el estado de un personaje que no es tuyo");
+            throw new AccessDeniedException("No puedes " + accion + " de un personaje que no es tuyo");
         }
     }
 }

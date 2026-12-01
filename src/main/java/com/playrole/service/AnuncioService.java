@@ -12,6 +12,7 @@ import com.playrole.dto.ContactarAnuncioDTO;
 import com.playrole.dto.ContactoAnuncioRespuestaDTO;
 import com.playrole.dto.CrearAnuncioDTO;
 import com.playrole.dto.GuardadoRespuestaDTO;
+import com.playrole.enums.EstadoRpPersonaje;
 import com.playrole.enums.FormatoAnuncio;
 import com.playrole.enums.RitmoAnuncio;
 import com.playrole.enums.TipoEscenaAnuncio;
@@ -30,7 +31,8 @@ public interface AnuncioService {
     AnunciosRespuestaDTO listar(Integer usuarioId, String nombre, String genero, String raza,
             String clase, Integer edadMin, Integer edadMax, List<Integer> categoriaIds,
             boolean soloOnline, List<Integer> excluirIds, int size,
-            TipoEscenaAnuncio tipoEscena, RitmoAnuncio ritmo, FormatoAnuncio formato);
+            TipoEscenaAnuncio tipoEscena, RitmoAnuncio ritmo, FormatoAnuncio formato,
+            EstadoRpPersonaje estadoRp, boolean soloBuscandoRol);
 
     /** Todos los anuncios (activos e inactivos) de la cuenta. */
     List<AnuncioDTO> misAnuncios(Integer usuarioId);

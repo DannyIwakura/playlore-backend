@@ -448,12 +448,16 @@ public class CanalService {
 
         Page<MiembroCanal> pagina = miembroRepository.findByCanalIdCanal(canalId, PageRequest.of(page, size));
         Map<Integer, Boolean> staff = mapaStaff(pagina.getContent());
+        presenceService.cargarEstadosRp(pagina.getContent().stream()
+                .map(m -> m.getPersonaje().getIdPersonaje()).toList());
 
         return pagina.map(m -> {
             MiembroCanalDTO dto = MiembroCanalDTO.fromEntity(m);
             Integer pid = m.getPersonaje().getIdPersonaje();
             dto.setOnline(presenceService.isOnline(pid));
             dto.setStatus(presenceService.getStatus(pid));
+            dto.setEstadoRp(presenceService.getEstadoRp(pid).name());
+            dto.setMensajeEstadoRp(presenceService.getMensajeEstadoRp(pid));
             dto.setEsStaff(staff.getOrDefault(pid, false));
             return dto;
         });
@@ -464,13 +468,19 @@ public class CanalService {
 
         List<MiembroCanal> miembros = miembroRepository.findByCanalIdCanal(canalId);
         Map<Integer, Boolean> staff = mapaStaff(miembros);
+        presenceService.cargarEstadosRp(miembros.stream()
+                .map(m -> m.getPersonaje().getIdPersonaje()).toList());
 
         return miembros.stream()
                 .filter(m -> presenceService.isOnline(m.getPersonaje().getIdPersonaje()))
                 .map(m -> {
                     MiembroCanalDTO dto = MiembroCanalDTO.fromEntity(m);
+                    Integer pid = m.getPersonaje().getIdPersonaje();
                     dto.setOnline(true);
-                    dto.setEsStaff(staff.getOrDefault(m.getPersonaje().getIdPersonaje(), false));
+                    dto.setStatus(presenceService.getStatus(pid));
+                    dto.setEstadoRp(presenceService.getEstadoRp(pid).name());
+                    dto.setMensajeEstadoRp(presenceService.getMensajeEstadoRp(pid));
+                    dto.setEsStaff(staff.getOrDefault(pid, false));
                     return dto;
                 })
                 .collect(Collectors.toList());

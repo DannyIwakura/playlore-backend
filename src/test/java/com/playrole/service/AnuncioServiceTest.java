@@ -361,7 +361,7 @@ class AnuncioServiceTest {
                 .thenReturn(List.of(relacion(1, 1)));
 
         AnunciosRespuestaDTO respuesta = service.listar(null, null, null, null, null, null,
-                null, null, true, null, 9, null, null, null);
+                null, null, true, null, 9, null, null, null, null, false);
 
         assertEquals(1, respuesta.getAnuncios().size());
         assertEquals(1, respuesta.getAnuncios().get(0).getIdAnuncio());
@@ -384,7 +384,7 @@ class AnuncioServiceTest {
         when(anuncioCategoriaRepository.findByAnuncioIdIn(anyCollection())).thenReturn(List.of());
 
         AnunciosRespuestaDTO respuesta = service.listar(null, null, null, null, null, null,
-                null, null, false, List.of(99), 2, null, null, null);
+                null, null, false, List.of(99), 2, null, null, null, null, false);
 
         assertEquals(2, respuesta.getAnuncios().size());
         assertTrue(respuesta.isHayMas());

@@ -28,6 +28,7 @@ import com.playrole.dto.ContactarAnuncioDTO;
 import com.playrole.dto.ContactoAnuncioRespuestaDTO;
 import com.playrole.dto.CrearAnuncioDTO;
 import com.playrole.dto.GuardadoRespuestaDTO;
+import com.playrole.enums.EstadoRpPersonaje;
 import com.playrole.enums.FormatoAnuncio;
 import com.playrole.enums.RitmoAnuncio;
 import com.playrole.enums.TipoEscenaAnuncio;
@@ -178,12 +179,13 @@ public class AnuncioServiceImpl implements AnuncioService {
             String raza, String clase, Integer edadMin, Integer edadMax,
             List<Integer> categoriaIds, boolean soloOnline,
             List<Integer> excluirIds, int size,
-            TipoEscenaAnuncio tipoEscena, RitmoAnuncio ritmo, FormatoAnuncio formato) {
+            TipoEscenaAnuncio tipoEscena, RitmoAnuncio ritmo, FormatoAnuncio formato,
+            EstadoRpPersonaje estadoRp, boolean soloBuscandoRol) {
 
         List<Integer> excluidos = limitar(excluirIds, MAX_EXCLUIDOS);
         Specification<Anuncio> spec = AnuncioSpec.filtrar(
                 usuarioId, nombre, genero, raza, clase, edadMin, edadMax,
-                categoriaIds, excluidos, tipoEscena, ritmo, formato);
+                categoriaIds, excluidos, tipoEscena, ritmo, formato, estadoRp, soloBuscandoRol);
         List<Anuncio> candidatos = new ArrayList<>(anuncioRepository.findAll(spec));
 
         // La presencia se resuelve siempre en un solo lote: aunque el filtro

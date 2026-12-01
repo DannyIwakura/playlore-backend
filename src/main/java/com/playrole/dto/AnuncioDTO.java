@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
+import com.playrole.enums.EstadoRpPersonaje;
 import com.playrole.enums.FormatoAnuncio;
 import com.playrole.enums.RitmoAnuncio;
 import com.playrole.enums.TipoEscenaAnuncio;
@@ -34,6 +35,8 @@ public class AnuncioDTO {
     private String zonaHoraria;
     private boolean guardado;
     private int contactos;
+    private EstadoRpPersonaje estadoRp;
+    private String mensajeEstadoRp;
     private List<AnuncioCategoriaDTO> categorias = new ArrayList<>();
 
     public Integer getIdAnuncio() {
@@ -204,6 +207,22 @@ public class AnuncioDTO {
         this.contactos = contactos;
     }
 
+    public EstadoRpPersonaje getEstadoRp() {
+        return estadoRp;
+    }
+
+    public void setEstadoRp(EstadoRpPersonaje estadoRp) {
+        this.estadoRp = estadoRp;
+    }
+
+    public String getMensajeEstadoRp() {
+        return mensajeEstadoRp;
+    }
+
+    public void setMensajeEstadoRp(String mensajeEstadoRp) {
+        this.mensajeEstadoRp = mensajeEstadoRp;
+    }
+
     public List<AnuncioCategoriaDTO> getCategorias() {
         return categorias;
     }
@@ -235,6 +254,8 @@ public class AnuncioDTO {
             dto.setRaza(personaje.getRaza());
             dto.setClase(personaje.getClase());
             dto.setEdadPersonaje(personaje.getEdadPersonaje());
+            dto.setEstadoRp(personaje.getEstadoRp());
+            dto.setMensajeEstadoRp(personaje.getMensajeEstadoRp());
             if (personaje.getUserId() != null) {
                 dto.setUsuarioId(personaje.getUserId().getUserId());
             }
