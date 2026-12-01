@@ -1069,6 +1069,202 @@ class CanalChatIntegracionTest {
 		assertNotNull(actualizado.getImagenUrl());
 	}
 
+	@Test
+	void crearCanal_conGanchoYEscenaAbierta_saneaYListaEscena() throws Exception {
+		Usuario owner = crearUsuario("owner", RolUsuario.USER);
+		PerfilPersonaje pOwner = crearPersonaje(owner, "Aragorn");
+		String token = tokenSesion(owner, pOwner);
+
+		mockMvc.perform(post("/canales")
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"nombre\":\"Escena prueba\",\"descripcion\":\"Sala de pruebas\","
+								+ "\"privado\":false,\"gancho\":\"<b>Busco companero</b>\","
+								+ "\"escenaAbierta\":true,\"escenaDuracion\":\"1H\"}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.gancho").value("Busco companero"))
+				.andExpect(jsonPath("$.escenaAbierta").value(true))
+				.andExpect(jsonPath("$.escenaAbiertaHasta").exists());
+
+		mockMvc.perform(get("/canales/escenas-abiertas")
+						.header("Authorization", "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[0].gancho").value("Busco companero"))
+				.andExpect(jsonPath("$[0].escenaAbierta").value(true));
+	}
+
+	@Test
+	void actualizarEscena_cierraReabreYCambiaGancho() throws Exception {
+		Usuario owner = crearUsuario("owner", RolUsuario.USER);
+		PerfilPersonaje pOwner = crearPersonaje(owner, "Aragorn");
+		Canal canal = crearCanal(pOwner);
+		agregarMiembro(canal, pOwner, RolCanal.OWNER);
+		canal.setGancho("Gancho inicial");
+		canal.setEscenaAbierta(true);
+		canal.setEscenaAbiertaHasta(new Date(System.currentTimeMillis() + 60_000));
+		canalRepo.save(canal);
+		String token = tokenSesion(owner, pOwner);
+		String url = "/canales/" + canal.getIdCanal() + "/escena";
+
+		mockMvc.perform(put(url)
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"escenaAbierta\":false}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.escenaAbierta").value(false));
+
+		mockMvc.perform(get("/canales/escenas-abiertas")
+						.header("Authorization", "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$").isEmpty());
+
+		// Tocar solo el gancho no debe reabrir una escena cerrada.
+		mockMvc.perform(put(url)
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"gancho\":\"<i>Nuevo gancho</i>\"}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.gancho").value("Nuevo gancho"))
+				.andExpect(jsonPath("$.escenaAbierta").value(false));
+
+		mockMvc.perform(put(url)
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"escenaAbierta\":true,\"escenaDuracion\":\"INDEFINIDA\"}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.escenaAbierta").value(true))
+				.andExpect(jsonPath("$.escenaAbiertaHasta").value(nullValue()));
+
+		mockMvc.perform(put(url)
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"escenaAbierta\":true,\"escenaDuracion\":\"XX\"}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error").exists());
+	}
+
+	@Test
+	void actualizarEscena_sinPermiso_devuelve403() throws Exception {
+		Usuario owner = crearUsuario("owner", RolUsuario.USER);
+		Usuario miembro = crearUsuario("member", RolUsuario.USER);
+		PerfilPersonaje pOwner = crearPersonaje(owner, "Aragorn");
+		PerfilPersonaje pMiembro = crearPersonaje(miembro, "Boromir");
+		Canal canal = crearCanal(pOwner);
+		agregarMiembro(canal, pOwner, RolCanal.OWNER);
+		agregarMiembro(canal, pMiembro, RolCanal.MEMBER);
+
+		mockMvc.perform(put("/canales/" + canal.getIdCanal() + "/escena")
+						.header("Authorization", "Bearer " + tokenSesion(miembro, pMiembro))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"escenaAbierta\":true}"))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.error").exists());
+	}
+
+	@Test
+	void unirmeConPersonaje_conJwtUsuario_entraAlCanalPublico() throws Exception {
+		Usuario owner = crearUsuario("owner", RolUsuario.USER);
+		Usuario otro = crearUsuario("otro", RolUsuario.USER);
+		PerfilPersonaje pOwner = crearPersonaje(owner, "Aragorn");
+		PerfilPersonaje pOtro = crearPersonaje(otro, "Boromir");
+		Canal canal = crearCanal(pOwner);
+		agregarMiembro(canal, pOwner, RolCanal.OWNER);
+
+		mockMvc.perform(post("/canales/" + canal.getIdCanal() + "/unirme-con-personaje")
+						.header("Authorization", "Bearer " + token(otro))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"personajeId\":" + pOtro.getIdPersonaje() + ",\"mensaje\":\"me apunto\"}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.destino").value("CANAL"))
+				.andExpect(jsonPath("$.canalId").value(canal.getIdCanal()));
+
+		assertTrue(miembroRepo.existsByCanalIdCanalAndPersonajeIdPersonaje(
+				canal.getIdCanal(), pOtro.getIdPersonaje()));
+		assertTrue(mensajePrivadoRepo.findAll().isEmpty());
+	}
+
+	@Test
+	void unirmeConPersonaje_conPersonajeAjeno_devuelve403() throws Exception {
+		Usuario owner = crearUsuario("owner", RolUsuario.USER);
+		Usuario otro = crearUsuario("otro", RolUsuario.USER);
+		PerfilPersonaje pOwner = crearPersonaje(owner, "Aragorn");
+		PerfilPersonaje pOtro = crearPersonaje(otro, "Boromir");
+		Canal canal = crearCanal(pOwner);
+		agregarMiembro(canal, pOwner, RolCanal.OWNER);
+
+		mockMvc.perform(post("/canales/" + canal.getIdCanal() + "/unirme-con-personaje")
+						.header("Authorization", "Bearer " + token(otro))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"personajeId\":" + pOwner.getIdPersonaje() + "}"))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.error").value(containsString("otro usuario")));
+	}
+
+	@Test
+	void unirmeConPersonaje_canalPrivado_enviaDM_alAnfitrionYIgnoraBody() throws Exception {
+		Usuario owner = crearUsuario("owner", RolUsuario.USER);
+		Usuario otro = crearUsuario("otro", RolUsuario.USER);
+		PerfilPersonaje pOwner = crearPersonaje(owner, "Aragorn");
+		PerfilPersonaje pOtro = crearPersonaje(otro, "Boromir");
+		Canal canal = crearCanalPrivado(pOwner, "Sala de rol");
+		canal.setGancho("Busco guia para la comunidad");
+		canalRepo.save(canal);
+		agregarMiembro(canal, pOwner, RolCanal.OWNER);
+
+		mockMvc.perform(post("/canales/" + canal.getIdCanal() + "/unirme-con-personaje")
+						.header("Authorization", "Bearer " + tokenSesion(otro, pOtro))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"personajeId\":" + pOwner.getIdPersonaje()
+								+ ",\"mensaje\":\"me apunto\"}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.destino").value("DM"))
+				.andExpect(jsonPath("$.personajeDestinoId").value(pOwner.getIdPersonaje()))
+				.andExpect(jsonPath("$.mensajeId").exists());
+
+		MensajePrivadoPersonaje mensaje = mensajePrivadoRepo.findAll().get(0);
+		assertEquals(pOtro.getIdPersonaje(), mensaje.getEmisor().getIdPersonaje());
+		assertTrue(mensaje.getContenido().contains("Busco guia para la comunidad"));
+		assertTrue(mensaje.getContenido().contains("me apunto"));
+		assertFalse(miembroRepo.existsByCanalIdCanalAndPersonajeIdPersonaje(
+				canal.getIdCanal(), pOtro.getIdPersonaje()));
+	}
+
+	@Test
+	void unirmeConPersonaje_yaMiembro_esIdempotente() throws Exception {
+		Usuario owner = crearUsuario("owner", RolUsuario.USER);
+		Usuario otro = crearUsuario("otro", RolUsuario.USER);
+		PerfilPersonaje pOwner = crearPersonaje(owner, "Aragorn");
+		PerfilPersonaje pOtro = crearPersonaje(otro, "Boromir");
+		Canal canal = crearCanal(pOwner);
+		agregarMiembro(canal, pOwner, RolCanal.OWNER);
+		agregarMiembro(canal, pOtro, RolCanal.MEMBER);
+
+		mockMvc.perform(post("/canales/" + canal.getIdCanal() + "/unirme-con-personaje")
+						.header("Authorization", "Bearer " + tokenSesion(otro, pOtro)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.destino").value("CANAL"));
+	}
+
+	@Test
+	void unirmeConPersonaje_canalSuspendido_devuelve403SinDM() throws Exception {
+		Usuario owner = crearUsuario("owner", RolUsuario.USER);
+		Usuario otro = crearUsuario("otro", RolUsuario.USER);
+		PerfilPersonaje pOwner = crearPersonaje(owner, "Aragorn");
+		PerfilPersonaje pOtro = crearPersonaje(otro, "Boromir");
+		Canal canal = crearCanal(pOwner);
+		agregarMiembro(canal, pOwner, RolCanal.OWNER);
+		canal.setSuspendido(true);
+		canal.setSuspendidoHasta(new Date(System.currentTimeMillis() + 60_000));
+		canalRepo.save(canal);
+
+		mockMvc.perform(post("/canales/" + canal.getIdCanal() + "/unirme-con-personaje")
+						.header("Authorization", "Bearer " + tokenSesion(otro, pOtro)))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.error").value(containsString("suspendido")));
+
+		assertTrue(mensajePrivadoRepo.findAll().isEmpty());
+	}
+
 	private static byte[] pngBytes(int width, int height) throws Exception {
 		BufferedImage img = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
 		ByteArrayOutputStream baos = new ByteArrayOutputStream();

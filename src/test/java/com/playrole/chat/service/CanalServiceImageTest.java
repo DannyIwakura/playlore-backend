@@ -74,7 +74,8 @@ class CanalServiceImageTest {
                 mock(PasswordEncoder.class),
                 mock(AuditoriaModeracionService.class),
                 mock(InvitacionCanalService.class),
-                imageProcessingService
+                imageProcessingService,
+                mock(MensajePrivadoPersonajeService.class)
         );
 
         when(canalRepository.save(any(Canal.class))).thenAnswer(inv -> inv.getArgument(0));

@@ -1,12 +1,15 @@
 package com.playrole.chat.controller;
 
 import com.playrole.chat.auth.CharacterSessionPrincipal;
+import com.playrole.chat.dto.ActualizarEscenaDTO;
 import com.playrole.chat.dto.BaneadoCanalDTO;
 import com.playrole.chat.dto.CanalDTO;
 import com.playrole.chat.dto.CrearCanalDTO;
 import com.playrole.chat.dto.EditarCanalDTO;
 import com.playrole.chat.dto.InvitacionCanalDTO;
 import com.playrole.chat.dto.MiembroCanalDTO;
+import com.playrole.chat.dto.UnirmeEscenaDTO;
+import com.playrole.chat.dto.UnirmeEscenaRespuestaDTO;
 import com.playrole.chat.enums.RolCanal;
 import com.playrole.chat.service.CanalService;
 import com.playrole.chat.service.InvitacionCanalService;
@@ -53,6 +56,12 @@ public class CanalController {
         return ResponseEntity.ok(canalService.listarCanalesPublicosNoUnidos(personajeId, esStaff(authentication)));
     }
 
+    @GetMapping("/escenas-abiertas")
+    public ResponseEntity<List<CanalDTO>> listarEscenasAbiertas(Authentication authentication) {
+        Integer personajeId = obtenerPersonajeId(authentication);
+        return ResponseEntity.ok(canalService.listarEscenasAbiertas(personajeId));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<CanalDTO> obtenerCanal(@PathVariable Integer id, Authentication authentication) {
         Integer personajeId = obtenerPersonajeId(authentication);
@@ -73,6 +82,27 @@ public class CanalController {
                                                  Authentication authentication) {
         Integer personajeId = obtenerPersonajeId(authentication);
         return ResponseEntity.ok(canalService.editarCanal(id, dto, personajeId));
+    }
+
+    @PutMapping("/{id}/escena")
+    public ResponseEntity<CanalDTO> actualizarEscena(@PathVariable Integer id,
+                                                      @RequestBody @Valid ActualizarEscenaDTO dto,
+                                                      Authentication authentication) {
+        Integer personajeId = obtenerPersonajeId(authentication);
+        return ResponseEntity.ok(canalService.actualizarEscena(id, dto, personajeId));
+    }
+
+    /**
+     * CTA que admite tanto sesión de personaje como JWT de usuario: en el
+     * segundo caso el personaje se indica en el body y debe ser propio.
+     */
+    @PostMapping("/{id}/unirme-con-personaje")
+    public ResponseEntity<UnirmeEscenaRespuestaDTO> unirmeConPersonaje(
+            @PathVariable Integer id,
+            @RequestBody(required = false) @Valid UnirmeEscenaDTO dto,
+            Authentication authentication) {
+        return ResponseEntity.ok(canalService.unirmeConPersonaje(
+                id, dto == null ? new UnirmeEscenaDTO() : dto, authentication));
     }
 
     @PostMapping("/{id}/unirse")

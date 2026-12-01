@@ -1,10 +1,14 @@
 package com.playrole.chat.service;
 
+import com.playrole.chat.auth.CharacterSessionPrincipal;
+import com.playrole.chat.dto.ActualizarEscenaDTO;
 import com.playrole.chat.dto.BaneadoCanalDTO;
 import com.playrole.chat.dto.CanalDTO;
 import com.playrole.chat.dto.CrearCanalDTO;
 import com.playrole.chat.dto.EditarCanalDTO;
 import com.playrole.chat.dto.MiembroCanalDTO;
+import com.playrole.chat.dto.UnirmeEscenaDTO;
+import com.playrole.chat.dto.UnirmeEscenaRespuestaDTO;
 import com.playrole.chat.enums.PermisoCanal;
 import com.playrole.chat.enums.RolCanal;
 import com.playrole.chat.enums.TipoCanal;
@@ -21,6 +25,7 @@ import com.playrole.exception.InvalidImageException;
 import com.playrole.exception.InvalidImageTypeException;
 import com.playrole.exception.ResourceNotFoundException;
 import com.playrole.enums.AccionModeracion;
+import com.playrole.enums.EstadoPersonaje;
 import com.playrole.enums.RolUsuario;
 import com.playrole.model.PerfilPersonaje;
 import com.playrole.model.Usuario;
@@ -29,11 +34,14 @@ import com.playrole.service.AuditoriaModeracionService;
 import com.playrole.service.image.ImageProcessingService;
 import com.playrole.service.image.ImageVariant;
 import com.playrole.service.image.ProcessedImage;
+import com.playrole.utils.AuthUtils;
+import com.playrole.utils.HtmlUtils;
 import com.playrole.utils.ModeracionUtils;
 import jakarta.transaction.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -66,6 +74,7 @@ public class CanalService {
     private final AuditoriaModeracionService auditoriaService;
     private final InvitacionCanalService invitacionService;
     private final ImageProcessingService imageProcessingService;
+    private final MensajePrivadoPersonajeService mensajePrivadoService;
 
     public CanalService(CanalRepository canalRepository,
                         MiembroCanalRepository miembroRepository,
@@ -78,7 +87,8 @@ public class CanalService {
                         PasswordEncoder passwordEncoder,
                         AuditoriaModeracionService auditoriaService,
                         InvitacionCanalService invitacionService,
-                        ImageProcessingService imageProcessingService) {
+                        ImageProcessingService imageProcessingService,
+                        MensajePrivadoPersonajeService mensajePrivadoService) {
         this.canalRepository = canalRepository;
         this.miembroRepository = miembroRepository;
         this.baneoRepository = baneoRepository;
@@ -91,6 +101,7 @@ public class CanalService {
         this.auditoriaService = auditoriaService;
         this.invitacionService = invitacionService;
         this.imageProcessingService = imageProcessingService;
+        this.mensajePrivadoService = mensajePrivadoService;
     }
 
     public List<CanalDTO> listarCanalesDisponibles(Integer personajeId, boolean esStaff) {
@@ -110,6 +121,12 @@ public class CanalService {
                 ? canalRepository.findCanalesNoUnidos(personajeId, new Date())
                 : canalRepository.findCanalesPublicosNoUnidos(personajeId, new Date());
         return construirDTOs(canales, personajeId, false);
+    }
+
+    /** Escenas abiertas vigentes y públicas (F15), en lote y sin N+1. */
+    public List<CanalDTO> listarEscenasAbiertas(Integer personajeId) {
+        List<Canal> canales = canalRepository.findEscenasAbiertasPublicas(new Date());
+        return construirDTOs(canales, personajeId, true);
     }
 
     /**
@@ -188,6 +205,13 @@ public class CanalService {
         canal.setTipo(TipoCanal.USER_CREATED);
         canal.setCreador(creador);
         canal.setFechaCreacion(new Date());
+        if (dto.getGancho() != null) {
+            canal.setGancho(normalizarGancho(dto.getGancho()));
+        }
+        if (dto.isEscenaAbierta()) {
+            canal.setEscenaAbierta(true);
+            canal.setEscenaAbiertaHasta(ModeracionUtils.calcularExpiracionEscena(dto.getEscenaDuracion()));
+        }
 
         canal = canalRepository.save(canal);
 
@@ -224,6 +248,141 @@ public class CanalService {
         result.setMiembroCount((int) miembroRepository.countByCanalId(canalId));
         permissionService.obtenerRol(canalId, personajeId).ifPresent(rol -> result.setMiRol(rol.name()));
         return result;
+    }
+
+    /** Abre, cierra o ajusta el gancho/expiración de una escena (F15). */
+    @Transactional
+    public CanalDTO actualizarEscena(Integer canalId, ActualizarEscenaDTO dto, Integer personajeId) {
+        Canal canal = canalRepository.findById(canalId)
+                .orElseThrow(() -> new ResourceNotFoundException("Canal no encontrado"));
+        permissionService.verificarPermiso(canalId, personajeId, PermisoCanal.EDITAR_CANAL);
+
+        if (dto.getGancho() != null) {
+            canal.setGancho(normalizarGancho(dto.getGancho()));
+        }
+        Boolean abrir = dto.getEscenaAbierta();
+        if (Boolean.TRUE.equals(abrir)) {
+            canal.setEscenaAbierta(true);
+            canal.setEscenaAbiertaHasta(ModeracionUtils.calcularExpiracionEscena(dto.getEscenaDuracion()));
+        } else if (Boolean.FALSE.equals(abrir)) {
+            canal.setEscenaAbierta(false);
+            canal.setEscenaAbiertaHasta(null);
+        } else if (dto.getEscenaDuracion() != null && canal.isEscenaAbierta()) {
+            canal.setEscenaAbiertaHasta(ModeracionUtils.calcularExpiracionEscena(dto.getEscenaDuracion()));
+        }
+
+        canal = canalRepository.save(canal);
+        CanalDTO result = CanalDTO.fromEntity(canal);
+        result.setMiembroCount((int) miembroRepository.countByCanalId(canalId));
+        permissionService.obtenerRol(canalId, personajeId).ifPresent(rol -> result.setMiRol(rol.name()));
+        return result;
+    }
+
+    private String normalizarGancho(String gancho) {
+        String plano = HtmlUtils.toPlainText(gancho);
+        if (plano == null || plano.isBlank()) {
+            return null;
+        }
+        if (plano.length() > 140) {
+            throw new BadRequestException("El gancho no puede superar 140 caracteres");
+        }
+        return plano;
+    }
+
+    /**
+     * CTA "unirme con este personaje" (F15): entra al canal si es posible; si el
+     * canal es privado o el personaje está baneado, abre un DM con el anfitrión.
+     */
+    @Transactional
+    public UnirmeEscenaRespuestaDTO unirmeConPersonaje(Integer canalId, UnirmeEscenaDTO dto,
+                                                       Authentication authentication) {
+        PerfilPersonaje personaje = resolverPersonajeParaUnirse(
+                dto == null ? null : dto.getPersonajeId(), authentication);
+        Integer personajeId = personaje.getIdPersonaje();
+
+        if (personaje.getEstado() == EstadoPersonaje.DESACTIVADO) {
+            throw new BadRequestException("El personaje está desactivado");
+        }
+
+        Canal canal = canalRepository.findById(canalId)
+                .orElseThrow(() -> new ResourceNotFoundException("Canal no encontrado"));
+        if (canal.isSuspendidoActivo()) {
+            throw new AccessDeniedException("Este canal está suspendido por moderación");
+        }
+        if (canal.getCreador() != null && canal.getCreador().getIdPersonaje().equals(personajeId)) {
+            throw new BadRequestException("No puedes unirte a tu propia escena");
+        }
+
+        boolean esStaff = AuthUtils.esModerador(authentication);
+        boolean baneado = !esStaff
+                && baneoRepository.existsActivoByCanalAndPersonaje(canalId, personajeId);
+        boolean accesoDirecto = (!canal.isPrivado() || esStaff) && !baneado;
+
+        if (accesoDirecto) {
+            // Ya miembro: el CTA es idempotente y devuelve el mismo destino.
+            if (!miembroRepository.existsByCanalIdCanalAndPersonajeIdPersonaje(canalId, personajeId)) {
+                unirseACanal(canalId, personajeId, esStaff, AuthUtils.obtenerUsuario(authentication));
+            }
+            return new UnirmeEscenaRespuestaDTO("CANAL", canalId, null, null);
+        }
+
+        Integer anfitrionId = canal.getCreador() != null
+                ? canal.getCreador().getIdPersonaje()
+                : encontrarOwnerId(canalId);
+        if (anfitrionId == null) {
+            throw new BadRequestException("Esta escena no tiene anfitrión disponible");
+        }
+        String contenido = construirMensajeUnion(canal, dto == null ? null : dto.getMensaje());
+        Integer mensajeId = mensajePrivadoService.enviarMensajeDesdeSistema(
+                personajeId, anfitrionId, contenido).getId();
+        return new UnirmeEscenaRespuestaDTO("DM", canalId, anfitrionId, mensajeId);
+    }
+
+    private PerfilPersonaje resolverPersonajeParaUnirse(Integer personajeIdBody,
+                                                        Authentication authentication) {
+        boolean sesionPersonaje = authentication != null
+                && authentication.getPrincipal() instanceof CharacterSessionPrincipal;
+        Integer personajeId;
+        if (sesionPersonaje) {
+            personajeId = ((CharacterSessionPrincipal) authentication.getPrincipal()).getPersonajeId();
+        } else {
+            if (personajeIdBody == null) {
+                throw new BadRequestException("Debes indicar el personaje con el que unirte");
+            }
+            personajeId = personajeIdBody;
+        }
+
+        PerfilPersonaje personaje = personajeRepository.findById(personajeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Personaje no encontrado"));
+        if (!sesionPersonaje) {
+            Integer userId = AuthUtils.obtenerUserId(authentication);
+            boolean esPropio = personaje.getUserId() != null
+                    && userId.equals(personaje.getUserId().getUserId());
+            if (!esPropio && !AuthUtils.esModerador(authentication)) {
+                throw new AccessDeniedException("No puedes unirte con el personaje de otro usuario");
+            }
+        }
+        return personaje;
+    }
+
+    private Integer encontrarOwnerId(Integer canalId) {
+        return miembroRepository.findByCanalIdCanal(canalId).stream()
+                .filter(m -> m.getRol() == RolCanal.OWNER)
+                .map(m -> m.getPersonaje().getIdPersonaje())
+                .findFirst()
+                .orElse(null);
+    }
+
+    private String construirMensajeUnion(Canal canal, String mensajeUsuario) {
+        StringBuilder sb = new StringBuilder("Hola, me interesa tu escena");
+        if (canal.getGancho() != null && !canal.getGancho().isBlank()) {
+            sb.append(" \"").append(canal.getGancho()).append("\"");
+        }
+        sb.append(" (#").append(canal.getIdCanal()).append(").");
+        if (mensajeUsuario != null && !mensajeUsuario.isBlank()) {
+            sb.append(' ').append(mensajeUsuario.trim());
+        }
+        return sb.toString();
     }
 
     @Transactional
