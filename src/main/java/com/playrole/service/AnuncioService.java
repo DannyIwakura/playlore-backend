@@ -8,6 +8,8 @@ import com.playrole.dto.ActualizarAnuncioDTO;
 import com.playrole.dto.AnuncioDTO;
 import com.playrole.dto.AnunciosRespuestaDTO;
 import com.playrole.dto.CambiarActivoDTO;
+import com.playrole.dto.ContactarAnuncioDTO;
+import com.playrole.dto.ContactoAnuncioRespuestaDTO;
 import com.playrole.dto.CrearAnuncioDTO;
 import com.playrole.dto.GuardadoRespuestaDTO;
 import com.playrole.enums.FormatoAnuncio;
@@ -39,6 +41,8 @@ public interface AnuncioService {
     GuardadoRespuestaDTO toggleGuardado(Integer idAnuncio, Integer usuarioId);
 
     List<AnuncioDTO> misGuardados(Integer usuarioId);
+
+    ContactoAnuncioRespuestaDTO contactar(Integer idAnuncio, ContactarAnuncioDTO dto, Authentication authentication);
 
     boolean existeCategoriaEnAnuncios(Integer idCategoria);
 }

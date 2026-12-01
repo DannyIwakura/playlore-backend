@@ -30,11 +30,14 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 import com.playrole.chat.auth.CharacterSessionAuthenticationToken;
 import com.playrole.chat.auth.CharacterSessionPrincipal;
+import com.playrole.chat.service.MensajePrivadoPersonajeService;
 import com.playrole.chat.service.PresenceService;
 import com.playrole.dto.ActualizarAnuncioDTO;
 import com.playrole.dto.AnuncioDTO;
 import com.playrole.dto.AnunciosRespuestaDTO;
 import com.playrole.dto.CambiarActivoDTO;
+import com.playrole.dto.ContactarAnuncioDTO;
+import com.playrole.dto.ContactoAnuncioRespuestaDTO;
 import com.playrole.dto.CrearAnuncioDTO;
 import com.playrole.dto.GuardadoRespuestaDTO;
 import com.playrole.enums.EstadoPersonaje;
@@ -65,6 +68,7 @@ class AnuncioServiceTest {
     private PerfilPersonajeRepositoryInterface personajeRepository;
     private CategoríaRepositoryInterface categoriaRepository;
     private PresenceService presenceService;
+    private MensajePrivadoPersonajeService mensajePrivadoService;
     private AnuncioServiceImpl service;
 
     @BeforeEach
@@ -75,8 +79,10 @@ class AnuncioServiceTest {
         personajeRepository = mock(PerfilPersonajeRepositoryInterface.class);
         categoriaRepository = mock(CategoríaRepositoryInterface.class);
         presenceService = mock(PresenceService.class);
+        mensajePrivadoService = mock(MensajePrivadoPersonajeService.class);
         service = new AnuncioServiceImpl(anuncioRepository, anuncioCategoriaRepository,
-                anuncioGuardadoRepository, personajeRepository, categoriaRepository, presenceService);
+                anuncioGuardadoRepository, personajeRepository, categoriaRepository, presenceService,
+                mensajePrivadoService);
     }
 
     private Usuario usuario(int id, RolUsuario rol) {
@@ -407,6 +413,32 @@ class AnuncioServiceTest {
         assertFalse(eliminado.isGuardado());
         verify(anuncioGuardadoRepository).save(any(AnuncioGuardado.class));
         verify(anuncioGuardadoRepository).delete(any(AnuncioGuardado.class));
+    }
+
+    @Test
+    void contactar_enviaDmEIncrementaContactos() {
+        Usuario owner = usuario(1, RolUsuario.USER);
+        Usuario lector = usuario(2, RolUsuario.USER);
+        PerfilPersonaje destino = personaje(5, owner);
+        PerfilPersonaje emisor = personaje(6, lector);
+        Anuncio anuncio = anuncio(10, destino, true);
+        when(anuncioRepository.findById(10)).thenReturn(Optional.of(anuncio));
+        when(personajeRepository.findById(6)).thenReturn(Optional.of(emisor));
+        com.playrole.chat.dto.MensajePrivadoPersonajeDTO msg = new com.playrole.chat.dto.MensajePrivadoPersonajeDTO();
+        msg.setId(99);
+        when(mensajePrivadoService.enviarMensajeDesdeSistema(any(), any(), any())).thenReturn(msg);
+
+        ContactarAnuncioDTO dto = new ContactarAnuncioDTO();
+        dto.setPersonajeId(6);
+        dto.setMensaje("Me apunto");
+        ContactoAnuncioRespuestaDTO res = service.contactar(10, dto, authUsuario(lector));
+
+        assertEquals(10, res.getAnuncioId());
+        assertEquals(5, res.getPersonajeDestinoId());
+        assertEquals(99, res.getMensajeId());
+        assertEquals(1, res.getContactos());
+        verify(mensajePrivadoService).enviarMensajeDesdeSistema(org.mockito.ArgumentMatchers.eq(6), org.mockito.ArgumentMatchers.eq(5), any());
+        verify(anuncioRepository).incrementarContactos(10);
     }
 
     private Anuncio anuncio(int id, PerfilPersonaje p, boolean activo) {

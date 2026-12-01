@@ -18,6 +18,8 @@ import com.playrole.dto.ActualizarAnuncioDTO;
 import com.playrole.dto.AnuncioDTO;
 import com.playrole.dto.AnunciosRespuestaDTO;
 import com.playrole.dto.CambiarActivoDTO;
+import com.playrole.dto.ContactarAnuncioDTO;
+import com.playrole.dto.ContactoAnuncioRespuestaDTO;
 import com.playrole.dto.CrearAnuncioDTO;
 import com.playrole.dto.GuardadoRespuestaDTO;
 import com.playrole.enums.FormatoAnuncio;
@@ -81,6 +83,12 @@ public class AnuncioController {
     @PostMapping("/{id}/guardar")
     public GuardadoRespuestaDTO toggleGuardado(@PathVariable Integer id, Authentication authentication) {
         return anuncioService.toggleGuardado(id, AuthUtils.obtenerUserId(authentication));
+    }
+
+    @PostMapping("/{id}/contactar")
+    public ContactoAnuncioRespuestaDTO contactar(@PathVariable Integer id,
+            @Valid @RequestBody ContactarAnuncioDTO dto, Authentication authentication) {
+        return anuncioService.contactar(id, dto, authentication);
     }
 
     @PostMapping

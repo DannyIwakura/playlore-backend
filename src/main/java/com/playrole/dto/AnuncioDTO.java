@@ -33,6 +33,7 @@ public class AnuncioDTO {
     private String disponibilidad;
     private String zonaHoraria;
     private boolean guardado;
+    private int contactos;
     private List<AnuncioCategoriaDTO> categorias = new ArrayList<>();
 
     public Integer getIdAnuncio() {
@@ -195,6 +196,14 @@ public class AnuncioDTO {
         this.guardado = guardado;
     }
 
+    public int getContactos() {
+        return contactos;
+    }
+
+    public void setContactos(int contactos) {
+        this.contactos = contactos;
+    }
+
     public List<AnuncioCategoriaDTO> getCategorias() {
         return categorias;
     }
@@ -215,6 +224,7 @@ public class AnuncioDTO {
         dto.setBusco(anuncio.getBusco());
         dto.setDisponibilidad(anuncio.getDisponibilidad());
         dto.setZonaHoraria(anuncio.getZonaHoraria());
+        dto.setContactos(anuncio.getContactos());
 
         PerfilPersonaje personaje = anuncio.getPersonaje();
         if (personaje != null) {
